@@ -23,7 +23,11 @@
 
 		<div id="control-screen" class="hidden">
 			<div id="status-bar">
-				<span id="status-text">Connecting&hellip;</span>
+				<div id="status-info">
+					<span id="status-text">Connecting&hellip;</span>
+					<span id="status-code" class="hidden"></span>
+					<button id="code-toggle-button">Show Code</button>
+				</div>
 				<div id="status-actions">
 					<button id="reconnect-button" class="hidden">Reconnect</button>
 					<button id="disconnect-button">Change Game</button>

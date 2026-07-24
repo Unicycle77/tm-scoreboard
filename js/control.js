@@ -6,6 +6,8 @@
 
 	var controlScreen = document.querySelector("#control-screen");
 	var statusText = document.querySelector("#status-text");
+	var statusCodeEl = document.querySelector("#status-code");
+	var codeToggleButton = document.querySelector("#code-toggle-button");
 	var reconnectButton = document.querySelector("#reconnect-button");
 	var disconnectButton = document.querySelector("#disconnect-button");
 	var roster = document.querySelector("#roster");
@@ -20,6 +22,7 @@
 	var session = null;
 	var state = { contestants: [], tasks: [], locked: false };
 	var photoTargetId = null;
+	var currentCode = "";
 
 	function resizeImageFile(file, maxDim, quality) {
 		return new Promise(function(resolve, reject) {
@@ -216,6 +219,11 @@
 	function connect(code) {
 		setStatus("Connecting…", false);
 
+		currentCode = code;
+		statusCodeEl.innerText = code;
+		statusCodeEl.classList.add("hidden");
+		codeToggleButton.innerText = "Show Code";
+
 		session = TMSync.join(code, {
 			onOpen: function() {
 				connectScreen.classList.add("hidden");
@@ -259,6 +267,12 @@
 		if (session) session.reconnect();
 	});
 
+	codeToggleButton.addEventListener("click", function() {
+		var showing = !statusCodeEl.classList.contains("hidden");
+		statusCodeEl.classList.toggle("hidden", showing);
+		codeToggleButton.innerText = showing ? "Show Code" : "Hide Code";
+	});
+
 	disconnectButton.addEventListener("click", function() {
 		if (session) {
 			session.leave();
@@ -267,6 +281,11 @@
 
 		state = { contestants: [], tasks: [], locked: false };
 		render();
+
+		currentCode = "";
+		statusCodeEl.innerText = "";
+		statusCodeEl.classList.add("hidden");
+		codeToggleButton.innerText = "Show Code";
 
 		controlScreen.classList.add("hidden");
 		connectScreen.classList.remove("hidden");

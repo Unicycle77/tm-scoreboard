@@ -103,6 +103,26 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 	opacity: 0.8;
 }
 
+#status-info {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+
+	flex-wrap: wrap;
+}
+
+#status-code {
+	font-family: "veteran_typewriterregular", sans-serif;
+	font-size: 14px;
+
+	letter-spacing: 1px;
+}
+
+#code-toggle-button {
+	padding: 4px 8px;
+	font-size: 12px;
+}
+
 #status-actions {
 	display: flex;
 	gap: 8px;
