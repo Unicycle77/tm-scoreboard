@@ -1,0 +1,16 @@
+{
+	"name": "tm-scoreboard",
+	"private": true,
+	"engines": {
+		"node": ">=18"
+	},
+	"scripts": {
+		"start": "python3 serve.py 8420",
+		"test": "npm run test:unit && npm run test:e2e",
+		"test:unit": "node --test test/unit",
+		"test:e2e": "playwright test"
+	},
+	"devDependencies": {
+		"@playwright/test": "^1.48.0"
+	}
+}

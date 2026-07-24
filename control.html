@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+		<meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+		<title>Taskmaster Scoreboard - Remote Control</title>
+
+		<link rel="shortcut icon" href="favicon.ico">
+		<link href="./css/control.css?v=20260724e" rel="stylesheet" type="text/css">
+		<link href="./fonts/veteran_typewriter.css" rel="stylesheet" type="text/css">
+	</head>
+
+	<body>
+		<div id="connect-screen">
+			<h1>Taskmaster Remote</h1>
+			<p>Enter the code shown on the display, or scan its QR code.</p>
+			<form id="connect-form">
+				<input type="text" id="code-input" placeholder="xxxx" autocapitalize="none" autocomplete="off" autocorrect="off">
+				<button id="connect-button" type="submit">Connect</button>
+			</form>
+			<button id="cancel-connect-button" class="hidden">Cancel</button>
+			<p id="connect-error"></p>
+		</div>
+
+		<div id="control-screen" class="hidden">
+			<div id="status-bar">
+				<div id="status-info">
+					<span id="status-text">Connecting&hellip;</span>
+					<span id="status-code" class="hidden"></span>
+					<button id="code-toggle-button">Show Code</button>
+				</div>
+				<div id="status-actions">
+					<button id="reconnect-button" class="hidden">Reconnect</button>
+					<button id="disconnect-button">Change Game</button>
+				</div>
+			</div>
+
+			<button id="reveal-button" class="reveal-button">Reveal Scores</button>
+
+			<div id="control-columns">
+				<div id="players-column">
+					<div id="roster"></div>
+
+					<button id="add-player-button">+ Add Player</button>
+				</div>
+
+				<div id="tasks-column">
+					<h2>New Task</h2>
+					<div id="new-task">
+						<input type="text" id="new-task-name" placeholder="Task name (optional)">
+						<div id="new-task-scores"></div>
+						<button id="submit-task-button">Submit Task Scores</button>
+					</div>
+
+					<h2>Task History</h2>
+					<div id="task-history"></div>
+				</div>
+			</div>
+		</div>
+
+		<input type="file" id="photo-input" accept="image/*">
+
+		<script src="js/vendor/firebase-app-compat.js" type="text/javascript"></script>
+		<script src="js/vendor/firebase-database-compat.js" type="text/javascript"></script>
+		<script src="js/firebase-config.js?v=20260724b" type="text/javascript"></script>
+		<script src="js/scoring.js?v=20260724b" type="text/javascript"></script>
+		<script src="js/sync.js?v=20260724g" type="text/javascript"></script>
+		<script src="js/control.js?v=20260724h" type="text/javascript"></script>
+	</body>
+</html>

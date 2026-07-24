@@ -5,16 +5,74 @@
 
 (function() {
 	var contestants = [];
+	var tasks = [];
 
 	var locked = false;
+	var animating = false;
+	var nextId = 1;
+	var nextTaskId = 1;
+	var sync = null;
 
 	var main = document.querySelector("main");
 	var fileInput = document.querySelector("#file-input");
 	var playButton = document.querySelector("#play-button");
 
+	function resizeImageFile(file, maxDim, quality) {
+		return new Promise(function(resolve, reject) {
+			var reader = new FileReader();
+
+			reader.onload = function() {
+				var img = new Image();
+
+				img.onload = function() {
+					var scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+					var canvas = document.createElement("canvas");
+					canvas.width = Math.round(img.width * scale);
+					canvas.height = Math.round(img.height * scale);
+
+					var ctx = canvas.getContext("2d");
+					ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+					resolve(canvas.toDataURL("image/jpeg", quality));
+				};
+
+				img.onerror = reject;
+				img.src = reader.result;
+			};
+
+			reader.onerror = reject;
+			reader.readAsDataURL(file);
+		});
+	}
+
+	function findContestant(id) {
+		for (var i = 0; i < contestants.length; ++i) {
+			if (contestants[i].id === id) return contestants[i];
+		}
+		return null;
+	}
+
+	function recomputeScores() {
+		TMScoring.computeScores(contestants, tasks);
+	}
+
+	function broadcastState() {
+		if (!sync) return;
+
+		sync.broadcast("state", {
+			locked: locked,
+			contestants: contestants.map(function(c) {
+				return { id: c.id, name: c.name, image: c.image };
+			}),
+			tasks: tasks
+		});
+	}
+
 	function addContestant(image) {
 		var contestant = {};
 
+		contestant.id = nextId++;
+		contestant.name = "";
 		contestant.image = !!image ? image : "./images/blank.jpg";
 		contestant.score = 0;
 		contestant.oldScore = 0;
@@ -24,11 +82,12 @@
 		return contestants.length;
 	}
 
-	function removeContestant(idx) {
-		contestants.splice(idx, 1);
+	function removeContestant(id) {
+		var idx = contestants.findIndex(function(c) { return c.id === id; });
+		if (idx !== -1) contestants.splice(idx, 1);
 	}
 
-	function createContestantEl(con, id) {
+	function createContestantEl(con, pos) {
 		var el = document.createElement("div");
 		el.classList.add("contestant");
 
@@ -37,8 +96,8 @@
 
 		var frameContainer = document.createElement("div");
 		frameContainer.classList.add("frame-container");
-		frameContainer.style.webkitAnimationDelay = -id * 1.25 + "s";
-		frameContainer.style.animationDelay = -id * 1.25 + "s";
+		frameContainer.style.webkitAnimationDelay = -pos * 1.25 + "s";
+		frameContainer.style.animationDelay = -pos * 1.25 + "s";
 
 		var fill = document.createElement("div");
 		fill.classList.add("fill");
@@ -56,8 +115,11 @@
 		frame.addEventListener("click", function() {
 			var cb = function(evt) {
 				if (fileInput.files && fileInput.files[0]) {
-					con.image = URL.createObjectURL(fileInput.files[0]);
-					fill.style.backgroundImage = "url(" + con.image + ")";
+					resizeImageFile(fileInput.files[0], 400, 0.7).then(function(dataUrl) {
+						con.image = dataUrl;
+						fill.style.backgroundImage = "url(" + con.image + ")";
+						broadcastState();
+					});
 				}
 				fileInput.removeEventListener("change", cb);
 				fileInput.value = "";
@@ -71,9 +133,10 @@
 		exit.classList.add("exit-button");
 		exit.innerText = "X";
 		exit.addEventListener("click", function() {
-			removeContestant(id - 1);
+			removeContestant(con.id);
 			refreshContestants();
 			resize();
+			broadcastState();
 		});
 
 		fill.appendChild(shadow);
@@ -125,8 +188,16 @@
 			var score = !!input.value ? parseFloat(input.value) : 0;
 
 			if (con.score != score) {
-				con.score = score;
+				var delta = {};
+				delta[con.id] = score - con.score;
+
+				var result = TMScoring.applySaveTask(tasks, nextTaskId, { id: null, name: "Manual Adjustment", scores: delta });
+				tasks = result.tasks;
+				nextTaskId = result.nextTaskId;
+
+				recomputeScores();
 				showPlay();
+				broadcastState();
 			}
 		};
 
@@ -206,6 +277,7 @@
 			addContestant();
 			refreshContestants();
 			resize();
+			broadcastState();
 		});
 
 		return res;
@@ -243,14 +315,18 @@
 	}
 
 	function play() {
+		if (animating) return;
+		animating = true;
+
 		playButton.style.display = "none";
 
 		if (!locked) {
 			locked = true;
-			
+
 			document.body.classList.add("locked");
 
 			resize();
+			broadcastState();
 		}
 
 		setTimeout(function() {
@@ -286,9 +362,11 @@
 						var con = contestants[i];
 						con.oldScore = con.score;
 					}
+
+					animating = false;
 				}
 			};
-	
+
 			window.requestAnimationFrame(loop);
 			transformContestants();
 		}, 1000);
@@ -317,4 +395,177 @@
 
 	window.addEventListener("resize", resize);
 	resize();
+
+	function getControlUrl(code) {
+		var base = location.pathname.replace(/index\.html$/, "");
+		return location.origin + base + "control.html?code=" + code;
+	}
+
+	var LAST_CODE_KEY = "tm-scoreboard-last-code";
+
+	var pairingButtonZone = document.querySelector("#pairing-button-zone");
+	var pairingButton = document.querySelector("#pairing-button");
+	var pairingOverlay = document.querySelector("#pairing-overlay");
+	var pairingCodeEl = document.querySelector("#pairing-code");
+	var pairingQrEl = document.querySelector("#pairing-qr");
+	var pairingCopyEl = document.querySelector("#pairing-copy");
+	var pairingStatusEl = document.querySelector("#pairing-status");
+	var newGameButton = document.querySelector("#new-game-button");
+	var resumeForm = document.querySelector("#resume-form");
+	var resumeCodeInput = document.querySelector("#resume-code-input");
+	var resumeErrorEl = document.querySelector("#resume-error");
+
+	var pairingCode = "";
+
+	pairingButton.addEventListener("mouseup", function() {
+		pairingOverlay.classList.toggle("invisible");
+		pairingButtonZone.classList.toggle("open", !pairingOverlay.classList.contains("invisible"));
+	});
+
+	pairingCopyEl.addEventListener("mouseup", function(evt) {
+		evt.stopPropagation();
+		if (navigator.clipboard && pairingCode) {
+			navigator.clipboard.writeText(getControlUrl(pairingCode));
+		}
+	});
+
+	// Applies a resumed session's saved state to this page — used both when
+	// silently reconnecting to the last game on load and when the user
+	// resumes a game by code from the pairing overlay.
+	function applyResumedState(payload) {
+		contestants = (payload.contestants || []).map(function(c) {
+			return { id: c.id, name: c.name || "", image: c.image, score: 0, oldScore: 0 };
+		});
+		tasks = payload.tasks || [];
+		locked = !!payload.locked;
+
+		nextId = contestants.reduce(function(max, c) { return Math.max(max, c.id + 1); }, 1);
+		nextTaskId = tasks.reduce(function(max, t) { return Math.max(max, t.id + 1); }, 1);
+
+		recomputeScores();
+		contestants.forEach(function(c) { c.oldScore = c.score; });
+
+		document.body.classList.toggle("locked", locked);
+
+		refreshContestants();
+		resize();
+	}
+
+	sync = TMSync.host({
+		onCode: function(code) {
+			pairingCode = code;
+			pairingCodeEl.innerText = code;
+			localStorage.setItem(LAST_CODE_KEY, code);
+
+			var qr = qrcode(0, "M");
+			qr.addData(getControlUrl(code));
+			qr.make();
+			pairingQrEl.innerHTML = qr.createSvgTag({ scalable: true });
+		},
+		onResume: applyResumedState,
+		onStatus: function(count) {
+			pairingStatusEl.innerText = count === 0 ?
+				"No device connected" :
+				(count + " device" + (count === 1 ? "" : "s") + " connected");
+
+			broadcastState();
+		},
+		onError: function(err) {
+			console.error("TMSync host error", err);
+			pairingStatusEl.innerText = "Connection error" + ((err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "");
+		}
+	}, localStorage.getItem(LAST_CODE_KEY));
+
+	newGameButton.addEventListener("mouseup", function(evt) {
+		evt.stopPropagation();
+
+		var message = pairingCode ?
+			"Start a new game? The current game (" + pairingCode.toUpperCase() + ") will still be resumable with its code." :
+			"Start a new game?";
+		if (!confirm(message)) return;
+
+		contestants = [];
+		tasks = [];
+		locked = false;
+		nextId = 1;
+		nextTaskId = 1;
+
+		document.body.classList.remove("locked");
+
+		refreshContestants();
+		resize();
+
+		sync.startNew();
+	});
+
+	resumeForm.addEventListener("submit", function(evt) {
+		evt.preventDefault();
+		evt.stopPropagation();
+
+		var code = resumeCodeInput.value.trim();
+		if (!code) return;
+
+		resumeErrorEl.innerText = "";
+
+		sync.resume(code, function(payload) {
+			applyResumedState(payload);
+			resumeCodeInput.value = "";
+		}, function(err) {
+			console.error("TMSync resume error", err);
+			resumeErrorEl.innerText = "Couldn't find that game" + ((err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "") + ".";
+		});
+	});
+
+	sync.on("addContestant", function() {
+		addContestant();
+		refreshContestants();
+		resize();
+		broadcastState();
+	});
+
+	sync.on("removeContestant", function(payload) {
+		removeContestant(payload.id);
+		refreshContestants();
+		resize();
+		broadcastState();
+	});
+
+	sync.on("renameContestant", function(payload) {
+		var con = findContestant(payload.id);
+		if (!con) return;
+		con.name = payload.name;
+		broadcastState();
+	});
+
+	sync.on("setImage", function(payload) {
+		var con = findContestant(payload.id);
+		if (!con) return;
+		con.image = payload.image;
+		con.el.querySelector(".fill").style.backgroundImage = "url(" + con.image + ")";
+		broadcastState();
+	});
+
+	sync.on("saveTask", function(payload) {
+		var result = TMScoring.applySaveTask(tasks, nextTaskId, payload);
+		tasks = result.tasks;
+		nextTaskId = result.nextTaskId;
+
+		recomputeScores();
+		showPlay();
+		broadcastState();
+	});
+
+	sync.on("removeTask", function(payload) {
+		var result = TMScoring.applyRemoveTask(tasks, payload.id);
+		if (!result.removed) return;
+
+		tasks = result.tasks;
+		recomputeScores();
+		showPlay();
+		broadcastState();
+	});
+
+	sync.on("play", function() {
+		play();
+	});
 })();
