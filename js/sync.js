@@ -10,14 +10,11 @@
 	var CODE_PREFIX = "tms-";
 	var CODE_CHARS = "23456789abcdefghjkmnpqrstuvwxyz"; // no 0/o/1/i/l
 
-	var firebaseConfig = {
-		apiKey: "YOUR_FIREBASE_API_KEY_HERE",
-		authDomain: "taskmaster-scoreboard-8d913.firebaseapp.com",
-		databaseURL: "https://taskmaster-scoreboard-8d913-default-rtdb.firebaseio.com",
-		projectId: "taskmaster-scoreboard-8d913"
-	};
+	if (!window.TM_FIREBASE_CONFIG) {
+		throw new Error("TM_FIREBASE_CONFIG is missing — copy js/firebase-config.example.js to js/firebase-config.js and fill in your Firebase project's config.");
+	}
 
-	firebase.initializeApp(firebaseConfig);
+	firebase.initializeApp(window.TM_FIREBASE_CONFIG);
 	var db = firebase.database();
 
 	function randomCode() {
