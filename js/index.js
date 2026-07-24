@@ -7,14 +7,65 @@
 	var contestants = [];
 
 	var locked = false;
+	var animating = false;
+	var nextId = 1;
+	var sync = null;
 
 	var main = document.querySelector("main");
 	var fileInput = document.querySelector("#file-input");
 	var playButton = document.querySelector("#play-button");
 
+	function resizeImageFile(file, maxDim, quality) {
+		return new Promise(function(resolve, reject) {
+			var reader = new FileReader();
+
+			reader.onload = function() {
+				var img = new Image();
+
+				img.onload = function() {
+					var scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+					var canvas = document.createElement("canvas");
+					canvas.width = Math.round(img.width * scale);
+					canvas.height = Math.round(img.height * scale);
+
+					var ctx = canvas.getContext("2d");
+					ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+					resolve(canvas.toDataURL("image/jpeg", quality));
+				};
+
+				img.onerror = reject;
+				img.src = reader.result;
+			};
+
+			reader.onerror = reject;
+			reader.readAsDataURL(file);
+		});
+	}
+
+	function findContestant(id) {
+		for (var i = 0; i < contestants.length; ++i) {
+			if (contestants[i].id === id) return contestants[i];
+		}
+		return null;
+	}
+
+	function broadcastState() {
+		if (!sync) return;
+
+		sync.broadcast("state", {
+			locked: locked,
+			contestants: contestants.map(function(c) {
+				return { id: c.id, name: c.name, image: c.image, score: c.score };
+			})
+		});
+	}
+
 	function addContestant(image) {
 		var contestant = {};
 
+		contestant.id = nextId++;
+		contestant.name = "";
 		contestant.image = !!image ? image : "./images/blank.jpg";
 		contestant.score = 0;
 		contestant.oldScore = 0;
@@ -24,11 +75,12 @@
 		return contestants.length;
 	}
 
-	function removeContestant(idx) {
-		contestants.splice(idx, 1);
+	function removeContestant(id) {
+		var idx = contestants.findIndex(function(c) { return c.id === id; });
+		if (idx !== -1) contestants.splice(idx, 1);
 	}
 
-	function createContestantEl(con, id) {
+	function createContestantEl(con, pos) {
 		var el = document.createElement("div");
 		el.classList.add("contestant");
 
@@ -37,8 +89,8 @@
 
 		var frameContainer = document.createElement("div");
 		frameContainer.classList.add("frame-container");
-		frameContainer.style.webkitAnimationDelay = -id * 1.25 + "s";
-		frameContainer.style.animationDelay = -id * 1.25 + "s";
+		frameContainer.style.webkitAnimationDelay = -pos * 1.25 + "s";
+		frameContainer.style.animationDelay = -pos * 1.25 + "s";
 
 		var fill = document.createElement("div");
 		fill.classList.add("fill");
@@ -56,8 +108,11 @@
 		frame.addEventListener("click", function() {
 			var cb = function(evt) {
 				if (fileInput.files && fileInput.files[0]) {
-					con.image = URL.createObjectURL(fileInput.files[0]);
-					fill.style.backgroundImage = "url(" + con.image + ")";
+					resizeImageFile(fileInput.files[0], 400, 0.7).then(function(dataUrl) {
+						con.image = dataUrl;
+						fill.style.backgroundImage = "url(" + con.image + ")";
+						broadcastState();
+					});
 				}
 				fileInput.removeEventListener("change", cb);
 				fileInput.value = "";
@@ -71,9 +126,10 @@
 		exit.classList.add("exit-button");
 		exit.innerText = "X";
 		exit.addEventListener("click", function() {
-			removeContestant(id - 1);
+			removeContestant(con.id);
 			refreshContestants();
 			resize();
+			broadcastState();
 		});
 
 		fill.appendChild(shadow);
@@ -127,6 +183,7 @@
 			if (con.score != score) {
 				con.score = score;
 				showPlay();
+				broadcastState();
 			}
 		};
 
@@ -206,6 +263,7 @@
 			addContestant();
 			refreshContestants();
 			resize();
+			broadcastState();
 		});
 
 		return res;
@@ -243,14 +301,18 @@
 	}
 
 	function play() {
+		if (animating) return;
+		animating = true;
+
 		playButton.style.display = "none";
 
 		if (!locked) {
 			locked = true;
-			
+
 			document.body.classList.add("locked");
 
 			resize();
+			broadcastState();
 		}
 
 		setTimeout(function() {
@@ -286,9 +348,11 @@
 						var con = contestants[i];
 						con.oldScore = con.score;
 					}
+
+					animating = false;
 				}
 			};
-	
+
 			window.requestAnimationFrame(loop);
 			transformContestants();
 		}, 1000);
@@ -317,4 +381,103 @@
 
 	window.addEventListener("resize", resize);
 	resize();
+
+	function getControlUrl(code) {
+		var base = location.pathname.replace(/index\.html$/, "");
+		return location.origin + base + "control.html?code=" + code;
+	}
+
+	var pairingButton = document.querySelector("#pairing-button");
+	var pairingOverlay = document.querySelector("#pairing-overlay");
+	var pairingCodeEl = document.querySelector("#pairing-code");
+	var pairingQrEl = document.querySelector("#pairing-qr");
+	var pairingCopyEl = document.querySelector("#pairing-copy");
+	var pairingStatusEl = document.querySelector("#pairing-status");
+
+	var pairingCode = "";
+
+	pairingButton.addEventListener("mouseup", function() {
+		pairingOverlay.classList.toggle("invisible");
+	});
+
+	pairingCopyEl.addEventListener("mouseup", function(evt) {
+		evt.stopPropagation();
+		if (navigator.clipboard && pairingCode) {
+			navigator.clipboard.writeText(getControlUrl(pairingCode));
+		}
+	});
+
+	sync = TMSync.host({
+		onCode: function(code) {
+			pairingCode = code;
+			pairingCodeEl.innerText = code;
+
+			var qr = qrcode(0, "M");
+			qr.addData(getControlUrl(code));
+			qr.make();
+			pairingQrEl.innerHTML = qr.createSvgTag({ scalable: true });
+		},
+		onStatus: function(count) {
+			pairingStatusEl.innerText = count === 0 ?
+				"No device connected" :
+				(count + " device" + (count === 1 ? "" : "s") + " connected");
+
+			broadcastState();
+		},
+		onError: function(err) {
+			pairingStatusEl.innerText = "Connection error";
+		}
+	});
+
+	sync.on("addContestant", function() {
+		if (locked) return;
+		addContestant();
+		refreshContestants();
+		resize();
+		broadcastState();
+	});
+
+	sync.on("removeContestant", function(payload) {
+		if (locked) return;
+		removeContestant(payload.id);
+		refreshContestants();
+		resize();
+		broadcastState();
+	});
+
+	sync.on("renameContestant", function(payload) {
+		var con = findContestant(payload.id);
+		if (!con) return;
+		con.name = payload.name;
+		broadcastState();
+	});
+
+	sync.on("setImage", function(payload) {
+		var con = findContestant(payload.id);
+		if (!con) return;
+		con.image = payload.image;
+		con.el.querySelector(".fill").style.backgroundImage = "url(" + con.image + ")";
+		broadcastState();
+	});
+
+	sync.on("submitTask", function(payload) {
+		var deltas = payload.deltas || {};
+		var changed = false;
+
+		for (var idStr in deltas) {
+			var con = findContestant(parseInt(idStr, 10));
+			if (!con) continue;
+			con.score += deltas[idStr];
+			changed = true;
+		}
+
+		if (changed) {
+			showPlay();
+			broadcastState();
+		}
+	});
+
+	sync.on("play", function() {
+		play();
+	});
 })();
