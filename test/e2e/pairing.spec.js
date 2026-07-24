@@ -13,7 +13,7 @@ test.describe("pairing", function() {
 		await page.goto("/index.html");
 
 		code = await getDisplayCode(page);
-		expect(code).toMatch(/^tms-[23456789abcdefghjkmnpqrstuvwxyz]{4}$/);
+		expect(code).toMatch(/^[23456789abcdefghjkmnpqrstuvwxyz]{4}$/);
 
 		const control = await context.newPage();
 		await control.goto("/control.html?code=" + code);
@@ -25,7 +25,7 @@ test.describe("pairing", function() {
 	test("control page shows a clear error for an unknown code", async function({ page }) {
 		await page.goto("/control.html");
 
-		await page.locator("#code-input").fill("tms-0000");
+		await page.locator("#code-input").fill("0000");
 		await page.locator("#connect-button").click();
 
 		await expect(page.locator("#connect-error")).toContainText("session-not-found", { timeout: 10000 });

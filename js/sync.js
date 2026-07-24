@@ -7,7 +7,6 @@
  * servers — no peer-to-peer NAT/TURN traversal involved.
  */
 (function() {
-	var CODE_PREFIX = "tms-";
 	var CODE_CHARS = "23456789abcdefghjkmnpqrstuvwxyz"; // no 0/o/1/i/l
 
 	if (!window.TM_FIREBASE_CONFIG) {
@@ -22,7 +21,7 @@
 		for (var i = 0; i < 4; ++i) {
 			code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
 		}
-		return CODE_PREFIX + code;
+		return code;
 	}
 
 	function makeDispatcher() {
