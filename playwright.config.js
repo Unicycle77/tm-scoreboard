@@ -15,7 +15,7 @@ module.exports = defineConfig({
 		baseURL: "http://localhost:8420"
 	},
 	webServer: {
-		command: "python3 -m http.server 8420",
+		command: "python3 serve.py 8420",
 		cwd: path.join(__dirname),
 		url: "http://localhost:8420/index.html",
 		reuseExistingServer: !process.env.CI

@@ -193,7 +193,7 @@
 	}
 
 	function renderNewTask() {
-		newTaskNameInput.placeholder = "Task " + ((state.tasks || []).length + 1) + " (optional name)";
+		newTaskNameInput.placeholder = "Task " + ((state.tasks || []).length + 1);
 		newTaskNameInput.value = "";
 		renderScoreInputs(newTaskScoresEl, {});
 	}

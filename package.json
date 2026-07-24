@@ -5,7 +5,7 @@
 		"node": ">=18"
 	},
 	"scripts": {
-		"start": "python3 -m http.server 8420",
+		"start": "python3 serve.py 8420",
 		"test": "npm run test:unit && npm run test:e2e",
 		"test:unit": "node --test test/unit",
 		"test:e2e": "playwright test"
