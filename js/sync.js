@@ -38,8 +38,10 @@
 
 	// Display/host side: owns a session at /sessions/{code}, accepts
 	// actions pushed by any number of control clients. Can switch to a
-	// different (possibly previously-used) code via resume().
-	function host(callbacks) {
+	// different (possibly previously-used) code via resume() or startNew().
+	// If initialCode is given, boots by resuming that session instead of
+	// starting a fresh one (falling back to a fresh one if it's gone).
+	function host(callbacks, initialCode) {
 		callbacks = callbacks || {};
 		var dispatcher = makeDispatcher();
 		var sessionRef = null;
@@ -63,13 +65,15 @@
 		}
 
 		function startNew() {
-			var code = randomCode();
-			sessionRef = db.ref("sessions/" + code);
-			actionsRef = sessionRef.child("actions");
+			var targetRef = db.ref("sessions/" + randomCode());
 
-			sessionRef.set({ createdAt: firebase.database.ServerValue.TIMESTAMP }).then(function() {
+			targetRef.set({ createdAt: firebase.database.ServerValue.TIMESTAMP }).then(function() {
+				detachListeners();
+				sessionRef = targetRef;
+				actionsRef = sessionRef.child("actions");
 				attachListeners();
-				if (callbacks.onCode) callbacks.onCode(code);
+
+				if (callbacks.onCode) callbacks.onCode(sessionRef.key);
 			}).catch(function(err) {
 				if (callbacks.onError) callbacks.onError(err);
 			});
@@ -78,6 +82,7 @@
 		// Switches the active session to a previously-used code, handing
 		// back its last known state (or an error if that code has none).
 		function resume(code, onResume, onResumeError) {
+			code = code.toLowerCase();
 			var targetRef = db.ref("sessions/" + code);
 
 			targetRef.child("broadcast").once("value").then(function(snap) {
@@ -99,7 +104,13 @@
 			});
 		}
 
-		startNew();
+		if (initialCode) {
+			resume(initialCode, function(payload) {
+				if (callbacks.onResume) callbacks.onResume(payload);
+			}, startNew);
+		} else {
+			startNew();
+		}
 
 		return {
 			on: dispatcher.on,
@@ -107,13 +118,15 @@
 				if (!sessionRef) return;
 				sessionRef.child("broadcast").set({ type: type, payload: payload === undefined ? null : payload });
 			},
-			resume: resume
+			resume: resume,
+			startNew: startNew
 		};
 	}
 
 	// Control side: joins an existing session by code.
 	function join(code, callbacks) {
 		callbacks = callbacks || {};
+		code = code.toLowerCase();
 		var dispatcher = makeDispatcher();
 		var sessionRef = db.ref("sessions/" + code);
 		var actionsRef = sessionRef.child("actions");

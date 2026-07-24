@@ -10,7 +10,11 @@ const { expect } = require("@playwright/test");
 async function getDisplayCode(page) {
 	await page.locator("#pairing-button").click();
 	await expect(page.locator("#pairing-code")).not.toHaveText("", { timeout: 10000 });
-	return page.locator("#pairing-code").innerText();
+	// #pairing-code is styled with text-transform: uppercase for display,
+	// which innerText reflects — lowercase it back to the actual code used
+	// as the Firebase session key.
+	var text = await page.locator("#pairing-code").innerText();
+	return text.toLowerCase();
 }
 
 // js/firebase-config.js just assigns `window.TM_FIREBASE_CONFIG` — it's a

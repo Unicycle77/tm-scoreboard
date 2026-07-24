@@ -38,7 +38,10 @@ test.describe("task history", function() {
 		// edit the older ("Cup Stacking") task's score down to zero — this is
 		// the regression case for Firebase pruning empty score objects on
 		// write, which used to crash totalFor() on the next read
+		// task cards start collapsed (accordion — only one open at a time),
+		// so expand this one via its header before interacting with it
 		const cupStackingCard = control.locator(".task-card").nth(1);
+		await cupStackingCard.locator(".task-card-header").click();
 		await cupStackingCard.locator(".score-row-input").first().fill("0");
 		await cupStackingCard.getByRole("button", { name: "Save" }).click();
 		await expect(control.locator(".total-score").first()).toHaveText("2", { timeout: 10000 });
@@ -51,9 +54,11 @@ test.describe("task history", function() {
 		await control.reload();
 		await expect(control.locator(".total-score").first()).toHaveText("2", { timeout: 10000 });
 
-		// delete the newest ("Prize Task") task
+		// delete the newest ("Prize Task") task — expand it first, same as above
+		const prizeTaskCard = control.locator(".task-card").first();
+		await prizeTaskCard.locator(".task-card-header").click();
 		control.once("dialog", function(dialog) { dialog.accept(); });
-		await control.locator(".task-card").first().getByRole("button", { name: "Delete" }).click();
+		await prizeTaskCard.getByRole("button", { name: "Delete" }).click();
 		await expect(control.locator(".total-score").first()).toHaveText("0", { timeout: 10000 });
 	});
 });

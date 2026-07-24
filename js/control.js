@@ -1,8 +1,9 @@
 (function() {
 	var connectScreen = document.querySelector("#connect-screen");
+	var connectForm = document.querySelector("#connect-form");
 	var codeInput = document.querySelector("#code-input");
-	var connectButton = document.querySelector("#connect-button");
 	var connectError = document.querySelector("#connect-error");
+	var cancelConnectButton = document.querySelector("#cancel-connect-button");
 
 	var controlScreen = document.querySelector("#control-screen");
 	var statusText = document.querySelector("#status-text");
@@ -23,6 +24,8 @@
 	var state = { contestants: [], tasks: [] };
 	var photoTargetId = null;
 	var currentCode = "";
+	var lastConnectedCode = "";
+	var expandedTaskId = null;
 
 	function resizeImageFile(file, maxDim, quality) {
 		return new Promise(function(resolve, reject) {
@@ -129,7 +132,8 @@
 
 			var del = document.createElement("button");
 			del.classList.add("delete-button");
-			del.innerText = "×";
+			del.setAttribute("aria-label", "Remove player");
+			del.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 			del.addEventListener("click", function() {
 				session.send("removeContestant", { id: con.id });
 			});
@@ -146,9 +150,32 @@
 			return { task: task, position: i + 1 };
 		}).reverse().forEach(function(entry) {
 			var task = entry.task;
+			var isExpanded = task.id === expandedTaskId;
 
 			var card = document.createElement("div");
 			card.classList.add("task-card");
+			card.classList.toggle("expanded", isExpanded);
+
+			var header = document.createElement("div");
+			header.classList.add("task-card-header");
+
+			var title = document.createElement("span");
+			title.classList.add("task-card-title");
+			title.innerText = task.name || ("Task " + entry.position);
+
+			var chevron = document.createElement("span");
+			chevron.classList.add("task-card-chevron");
+			chevron.innerText = "▾";
+
+			header.appendChild(title);
+			header.appendChild(chevron);
+			header.addEventListener("click", function() {
+				expandedTaskId = isExpanded ? null : task.id;
+				renderTaskHistory();
+			});
+
+			var body = document.createElement("div");
+			body.classList.add("task-card-body");
 
 			var nameInput = document.createElement("input");
 			nameInput.type = "text";
@@ -184,9 +211,12 @@
 			actions.appendChild(saveButton);
 			actions.appendChild(deleteButton);
 
-			card.appendChild(nameInput);
-			card.appendChild(scoresEl);
-			card.appendChild(actions);
+			body.appendChild(nameInput);
+			body.appendChild(scoresEl);
+			body.appendChild(actions);
+
+			card.appendChild(header);
+			card.appendChild(body);
 
 			taskHistory.appendChild(card);
 		});
@@ -218,6 +248,8 @@
 				controlScreen.classList.remove("hidden");
 				setStatus("Connected", false);
 
+				lastConnectedCode = code;
+
 				var params = new URLSearchParams(location.search);
 				params.set("code", code);
 				history.replaceState(null, "", "?" + params.toString());
@@ -244,8 +276,10 @@
 		});
 	}
 
-	connectButton.addEventListener("click", function() {
-		var code = codeInput.value.trim().toLowerCase();
+	connectForm.addEventListener("submit", function(evt) {
+		evt.preventDefault();
+
+		var code = codeInput.value.trim();
 		if (!code) return;
 		connectError.innerText = "";
 		connect(code);
@@ -279,8 +313,14 @@
 		connectScreen.classList.remove("hidden");
 		connectError.innerText = "";
 		codeInput.value = "";
+		cancelConnectButton.classList.toggle("hidden", !lastConnectedCode);
 
 		history.replaceState(null, "", location.pathname);
+	});
+
+	cancelConnectButton.addEventListener("click", function() {
+		connectError.innerText = "";
+		connect(lastConnectedCode);
 	});
 
 	addPlayerButton.addEventListener("click", function() {
@@ -314,6 +354,6 @@
 
 	if (initialCode) {
 		codeInput.value = initialCode;
-		connect(initialCode.toLowerCase());
+		connect(initialCode);
 	}
 })();

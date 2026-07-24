@@ -401,20 +401,25 @@
 		return location.origin + base + "control.html?code=" + code;
 	}
 
+	var LAST_CODE_KEY = "tm-scoreboard-last-code";
+
+	var pairingButtonZone = document.querySelector("#pairing-button-zone");
 	var pairingButton = document.querySelector("#pairing-button");
 	var pairingOverlay = document.querySelector("#pairing-overlay");
 	var pairingCodeEl = document.querySelector("#pairing-code");
 	var pairingQrEl = document.querySelector("#pairing-qr");
 	var pairingCopyEl = document.querySelector("#pairing-copy");
 	var pairingStatusEl = document.querySelector("#pairing-status");
+	var newGameButton = document.querySelector("#new-game-button");
+	var resumeForm = document.querySelector("#resume-form");
 	var resumeCodeInput = document.querySelector("#resume-code-input");
-	var resumeButton = document.querySelector("#resume-button");
 	var resumeErrorEl = document.querySelector("#resume-error");
 
 	var pairingCode = "";
 
 	pairingButton.addEventListener("mouseup", function() {
 		pairingOverlay.classList.toggle("invisible");
+		pairingButtonZone.classList.toggle("open", !pairingOverlay.classList.contains("invisible"));
 	});
 
 	pairingCopyEl.addEventListener("mouseup", function(evt) {
@@ -424,16 +429,40 @@
 		}
 	});
 
+	// Applies a resumed session's saved state to this page — used both when
+	// silently reconnecting to the last game on load and when the user
+	// resumes a game by code from the pairing overlay.
+	function applyResumedState(payload) {
+		contestants = (payload.contestants || []).map(function(c) {
+			return { id: c.id, name: c.name || "", image: c.image, score: 0, oldScore: 0 };
+		});
+		tasks = payload.tasks || [];
+		locked = !!payload.locked;
+
+		nextId = contestants.reduce(function(max, c) { return Math.max(max, c.id + 1); }, 1);
+		nextTaskId = tasks.reduce(function(max, t) { return Math.max(max, t.id + 1); }, 1);
+
+		recomputeScores();
+		contestants.forEach(function(c) { c.oldScore = c.score; });
+
+		document.body.classList.toggle("locked", locked);
+
+		refreshContestants();
+		resize();
+	}
+
 	sync = TMSync.host({
 		onCode: function(code) {
 			pairingCode = code;
 			pairingCodeEl.innerText = code;
+			localStorage.setItem(LAST_CODE_KEY, code);
 
 			var qr = qrcode(0, "M");
 			qr.addData(getControlUrl(code));
 			qr.make();
 			pairingQrEl.innerHTML = qr.createSvgTag({ scalable: true });
 		},
+		onResume: applyResumedState,
 		onStatus: function(count) {
 			pairingStatusEl.innerText = count === 0 ?
 				"No device connected" :
@@ -445,34 +474,41 @@
 			console.error("TMSync host error", err);
 			pairingStatusEl.innerText = "Connection error" + ((err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "");
 		}
-	});
+	}, localStorage.getItem(LAST_CODE_KEY));
 
-	resumeButton.addEventListener("mouseup", function(evt) {
+	newGameButton.addEventListener("mouseup", function(evt) {
 		evt.stopPropagation();
 
-		var code = resumeCodeInput.value.trim().toLowerCase();
+		var message = pairingCode ?
+			"Start a new game? The current game (" + pairingCode.toUpperCase() + ") will still be resumable with its code." :
+			"Start a new game?";
+		if (!confirm(message)) return;
+
+		contestants = [];
+		tasks = [];
+		locked = false;
+		nextId = 1;
+		nextTaskId = 1;
+
+		document.body.classList.remove("locked");
+
+		refreshContestants();
+		resize();
+
+		sync.startNew();
+	});
+
+	resumeForm.addEventListener("submit", function(evt) {
+		evt.preventDefault();
+		evt.stopPropagation();
+
+		var code = resumeCodeInput.value.trim();
 		if (!code) return;
 
 		resumeErrorEl.innerText = "";
 
 		sync.resume(code, function(payload) {
-			contestants = (payload.contestants || []).map(function(c) {
-				return { id: c.id, name: c.name || "", image: c.image, score: 0, oldScore: 0 };
-			});
-			tasks = payload.tasks || [];
-			locked = !!payload.locked;
-
-			nextId = contestants.reduce(function(max, c) { return Math.max(max, c.id + 1); }, 1);
-			nextTaskId = tasks.reduce(function(max, t) { return Math.max(max, t.id + 1); }, 1);
-
-			recomputeScores();
-			contestants.forEach(function(c) { c.oldScore = c.score; });
-
-			if (locked) document.body.classList.add("locked");
-
-			refreshContestants();
-			resize();
-
+			applyResumedState(payload);
 			resumeCodeInput.value = "";
 		}, function(err) {
 			console.error("TMSync resume error", err);

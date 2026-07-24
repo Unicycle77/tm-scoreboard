@@ -81,8 +81,17 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 	text-align: center;
 }
 
+#code-input {
+	text-transform: uppercase;
+}
+
 #connect-screen button {
 	width: 100%;
+}
+
+#cancel-connect-button {
+	background-color: rgba(255, 255, 255, 0.08);
+	margin-top: 12px;
 }
 
 #connect-error {
@@ -116,6 +125,7 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 	font-size: 14px;
 
 	letter-spacing: 1px;
+	text-transform: uppercase;
 }
 
 #code-toggle-button {
@@ -187,6 +197,10 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 .roster-row .delete-button {
 	flex: 0 0 auto;
 
+	display: flex;
+	align-items: center;
+	justify-content: center;
+
 	padding: 6px 10px;
 	line-height: 1;
 }
@@ -214,6 +228,50 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 
 	padding: 12px;
 	margin-bottom: 16px;
+}
+
+.task-card-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+
+	cursor: pointer;
+}
+
+.task-card-header:active {
+	opacity: 0.75;
+}
+
+.task-card-title {
+	flex: 1 1 auto;
+	min-width: 0;
+
+	font-weight: bold;
+
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.task-card-chevron {
+	flex: 0 0 auto;
+
+	opacity: 0.6;
+	transition: transform 0.15s ease;
+}
+
+.task-card.expanded .task-card-chevron {
+	transform: rotate(180deg);
+}
+
+.task-card-body {
+	display: none;
+	margin-top: 12px;
+}
+
+.task-card.expanded .task-card-body {
+	display: block;
 }
 
 .task-name-input {
@@ -266,8 +324,30 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 	width: 100%;
 
 	background-color: #8a1e19;
+
+	position: sticky;
+	top: 0;
+	z-index: 5;
+
+	margin-bottom: 16px;
 }
 
-#reveal-button-top {
-	margin-bottom: 16px;
+@media (min-width: 700px) {
+	#control-columns {
+		display: flex;
+		align-items: flex-start;
+		gap: 24px;
+
+		margin-bottom: 16px;
+	}
+
+	#players-column, #tasks-column {
+		flex: 1 1 0;
+		min-width: 0;
+
+		max-height: 65vh;
+		overflow-y: auto;
+
+		padding-right: 8px;
+	}
 }

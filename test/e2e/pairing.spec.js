@@ -22,6 +22,23 @@ test.describe("pairing", function() {
 		await expect(page.locator("#pairing-status")).toHaveText("1 device connected", { timeout: 10000 });
 	});
 
+	test("control page joins regardless of the code's case, and always shows codes uppercase", async function({ page, context }) {
+		await page.goto("/index.html");
+
+		// getDisplayCode() lowercases what it reads back (see helpers.js), so
+		// re-read the raw rendered text here to check the visual case directly.
+		code = await getDisplayCode(page);
+		expect(await page.locator("#pairing-code").innerText()).toBe(code.toUpperCase());
+
+		const control = await context.newPage();
+		await control.goto("/control.html?code=" + code.toUpperCase());
+
+		await expect(control.locator("#status-text")).toHaveText("Connected", { timeout: 10000 });
+
+		await control.locator("#code-toggle-button").click();
+		expect(await control.locator("#status-code").innerText()).toBe(code.toUpperCase());
+	});
+
 	test("control page shows a clear error for an unknown code", async function({ page }) {
 		await page.goto("/control.html");
 
