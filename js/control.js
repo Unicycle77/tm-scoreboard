@@ -16,7 +16,7 @@
 	var newTaskNameInput = document.querySelector("#new-task-name");
 	var newTaskScoresEl = document.querySelector("#new-task-scores");
 	var submitTaskButton = document.querySelector("#submit-task-button");
-	var revealButton = document.querySelector("#reveal-button");
+	var revealButtons = document.querySelectorAll(".reveal-button");
 	var photoInput = document.querySelector("#photo-input");
 
 	var session = null;
@@ -307,8 +307,10 @@
 		renderNewTask();
 	});
 
-	revealButton.addEventListener("click", function() {
-		session.send("play");
+	revealButtons.forEach(function(button) {
+		button.addEventListener("click", function() {
+			session.send("play");
+		});
 	});
 
 	photoInput.addEventListener("change", function() {

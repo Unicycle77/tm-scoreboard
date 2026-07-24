@@ -262,8 +262,12 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 	width: 100%;
 }
 
-#reveal-button {
+.reveal-button {
 	width: 100%;
 
 	background-color: #8a1e19;
+}
+
+#reveal-button-top {
+	margin-bottom: 16px;
 }

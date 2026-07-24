@@ -8,7 +8,7 @@
 		<title>Taskmaster Scoreboard - Remote Control</title>
 
 		<link rel="shortcut icon" href="favicon.ico">
-		<link href="./css/control.css" rel="stylesheet" type="text/css">
+		<link href="./css/control.css?v=20260724" rel="stylesheet" type="text/css">
 		<link href="./fonts/veteran_typewriter.css" rel="stylesheet" type="text/css">
 	</head>
 
@@ -34,6 +34,8 @@
 				</div>
 			</div>
 
+			<button id="reveal-button-top" class="reveal-button">Reveal Scores</button>
+
 			<div id="roster"></div>
 
 			<button id="add-player-button">+ Add Player</button>
@@ -48,14 +50,14 @@
 				<button id="submit-task-button">Submit Task Scores</button>
 			</div>
 
-			<button id="reveal-button">Reveal Scores</button>
+			<button id="reveal-button-bottom" class="reveal-button">Reveal Scores</button>
 		</div>
 
 		<input type="file" id="photo-input" accept="image/*">
 
 		<script src="js/vendor/firebase-app-compat.js" type="text/javascript"></script>
 		<script src="js/vendor/firebase-database-compat.js" type="text/javascript"></script>
-		<script src="js/sync.js" type="text/javascript"></script>
-		<script src="js/control.js" type="text/javascript"></script>
+		<script src="js/sync.js?v=20260724" type="text/javascript"></script>
+		<script src="js/control.js?v=20260724" type="text/javascript"></script>
 	</body>
 </html>
