@@ -52,13 +52,6 @@
 		});
 	}
 
-	function totalFor(id) {
-		var sum = 0;
-		(state.tasks || []).forEach(function(t) {
-			sum += t.scores[id] || 0;
-		});
-		return sum;
-	}
 
 	function setStatus(text, showReconnect) {
 		statusText.innerText = text;
@@ -129,7 +122,7 @@
 
 			var total = document.createElement("div");
 			total.classList.add("total-score");
-			total.innerText = totalFor(con.id);
+			total.innerText = TMScoring.totalFor(state.tasks || [], con.id);
 
 			row.appendChild(thumb);
 			row.appendChild(nameInput);

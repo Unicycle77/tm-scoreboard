@@ -1,0 +1,45 @@
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { expect } = require("@playwright/test");
+
+// Opens the pairing overlay and waits for the code to actually populate —
+// it's set asynchronously (after the session's Firebase write resolves),
+// so reading #pairing-code's text immediately after the click can race
+// and return an empty string.
+async function getDisplayCode(page) {
+	await page.locator("#pairing-button").click();
+	await expect(page.locator("#pairing-code")).not.toHaveText("", { timeout: 10000 });
+	return page.locator("#pairing-code").innerText();
+}
+
+// js/firebase-config.js just assigns `window.TM_FIREBASE_CONFIG` — it's a
+// gitignored file, not a module, so we evaluate it in an isolated VM
+// context to pull out the config object without touching the real
+// Node global scope.
+function loadFirebaseConfig() {
+	var filePath = path.join(__dirname, "..", "..", "js", "firebase-config.js");
+
+	if (!fs.existsSync(filePath)) {
+		throw new Error(
+			"js/firebase-config.js not found. Copy js/firebase-config.example.js to " +
+			"js/firebase-config.js and fill in your Firebase project's config to run e2e tests."
+		);
+	}
+
+	var code = fs.readFileSync(filePath, "utf8");
+	var sandbox = { window: {} };
+	vm.createContext(sandbox);
+	vm.runInContext(code, sandbox);
+	return sandbox.window.TM_FIREBASE_CONFIG;
+}
+
+// The RTDB security rules allow open read/write under sessions/$code, so
+// a plain REST DELETE (no admin credentials) is enough to clean up after
+// a test — no Firebase emulator or admin SDK needed.
+async function deleteSession(code) {
+	var config = loadFirebaseConfig();
+	await fetch(config.databaseURL + "/sessions/" + code + ".json", { method: "DELETE" });
+}
+
+module.exports = { loadFirebaseConfig: loadFirebaseConfig, deleteSession: deleteSession, getDisplayCode: getDisplayCode };

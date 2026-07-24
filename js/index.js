@@ -52,25 +52,8 @@
 		return null;
 	}
 
-	function findTask(id) {
-		for (var i = 0; i < tasks.length; ++i) {
-			if (tasks[i].id === id) return tasks[i];
-		}
-		return null;
-	}
-
-	function totalFor(id) {
-		var sum = 0;
-		for (var i = 0; i < tasks.length; ++i) {
-			sum += tasks[i].scores[id] || 0;
-		}
-		return sum;
-	}
-
 	function recomputeScores() {
-		contestants.forEach(function(con) {
-			con.score = totalFor(con.id);
-		});
+		TMScoring.computeScores(contestants, tasks);
 	}
 
 	function broadcastState() {
@@ -205,11 +188,13 @@
 			var score = !!input.value ? parseFloat(input.value) : 0;
 
 			if (con.score != score) {
-				tasks.push({
-					id: nextTaskId++,
-					name: "Manual Adjustment",
-					scores: (function() { var s = {}; s[con.id] = score - con.score; return s; })()
-				});
+				var delta = {};
+				delta[con.id] = score - con.score;
+
+				var result = TMScoring.applySaveTask(tasks, nextTaskId, { id: null, name: "Manual Adjustment", scores: delta });
+				tasks = result.tasks;
+				nextTaskId = result.nextTaskId;
+
 				recomputeScores();
 				showPlay();
 				broadcastState();
@@ -527,14 +512,9 @@
 	});
 
 	sync.on("saveTask", function(payload) {
-		var task = payload.id != null ? findTask(payload.id) : null;
-
-		if (task) {
-			task.name = payload.name || "";
-			task.scores = payload.scores || {};
-		} else {
-			tasks.push({ id: nextTaskId++, name: payload.name || "", scores: payload.scores || {} });
-		}
+		var result = TMScoring.applySaveTask(tasks, nextTaskId, payload);
+		tasks = result.tasks;
+		nextTaskId = result.nextTaskId;
 
 		recomputeScores();
 		showPlay();
@@ -542,10 +522,10 @@
 	});
 
 	sync.on("removeTask", function(payload) {
-		var idx = tasks.findIndex(function(t) { return t.id === payload.id; });
-		if (idx === -1) return;
+		var result = TMScoring.applyRemoveTask(tasks, payload.id);
+		if (!result.removed) return;
 
-		tasks.splice(idx, 1);
+		tasks = result.tasks;
 		recomputeScores();
 		showPlay();
 		broadcastState();
