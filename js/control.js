@@ -7,6 +7,7 @@
 	var controlScreen = document.querySelector("#control-screen");
 	var statusText = document.querySelector("#status-text");
 	var reconnectButton = document.querySelector("#reconnect-button");
+	var disconnectButton = document.querySelector("#disconnect-button");
 	var roster = document.querySelector("#roster");
 	var addPlayerButton = document.querySelector("#add-player-button");
 	var taskHistory = document.querySelector("#task-history");
@@ -256,6 +257,23 @@
 
 	reconnectButton.addEventListener("click", function() {
 		if (session) session.reconnect();
+	});
+
+	disconnectButton.addEventListener("click", function() {
+		if (session) {
+			session.leave();
+			session = null;
+		}
+
+		state = { contestants: [], tasks: [], locked: false };
+		render();
+
+		controlScreen.classList.add("hidden");
+		connectScreen.classList.remove("hidden");
+		connectError.innerText = "";
+		codeInput.value = "";
+
+		history.replaceState(null, "", location.pathname);
 	});
 
 	addPlayerButton.addEventListener("click", function() {

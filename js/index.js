@@ -422,6 +422,9 @@
 	var pairingQrEl = document.querySelector("#pairing-qr");
 	var pairingCopyEl = document.querySelector("#pairing-copy");
 	var pairingStatusEl = document.querySelector("#pairing-status");
+	var resumeCodeInput = document.querySelector("#resume-code-input");
+	var resumeButton = document.querySelector("#resume-button");
+	var resumeErrorEl = document.querySelector("#resume-error");
 
 	var pairingCode = "";
 
@@ -457,6 +460,39 @@
 			console.error("TMSync host error", err);
 			pairingStatusEl.innerText = "Connection error" + ((err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "");
 		}
+	});
+
+	resumeButton.addEventListener("mouseup", function(evt) {
+		evt.stopPropagation();
+
+		var code = resumeCodeInput.value.trim().toLowerCase();
+		if (!code) return;
+
+		resumeErrorEl.innerText = "";
+
+		sync.resume(code, function(payload) {
+			contestants = (payload.contestants || []).map(function(c) {
+				return { id: c.id, name: c.name || "", image: c.image, score: 0, oldScore: 0 };
+			});
+			tasks = payload.tasks || [];
+			locked = !!payload.locked;
+
+			nextId = contestants.reduce(function(max, c) { return Math.max(max, c.id + 1); }, 1);
+			nextTaskId = tasks.reduce(function(max, t) { return Math.max(max, t.id + 1); }, 1);
+
+			recomputeScores();
+			contestants.forEach(function(c) { c.oldScore = c.score; });
+
+			if (locked) document.body.classList.add("locked");
+
+			refreshContestants();
+			resize();
+
+			resumeCodeInput.value = "";
+		}, function(err) {
+			console.error("TMSync resume error", err);
+			resumeErrorEl.innerText = "Couldn't find that game" + ((err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "") + ".";
+		});
 	});
 
 	sync.on("addContestant", function() {

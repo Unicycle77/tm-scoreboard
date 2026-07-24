@@ -41,35 +41,77 @@
 	}
 
 	// Display/host side: owns a session at /sessions/{code}, accepts
-	// actions pushed by any number of control clients.
+	// actions pushed by any number of control clients. Can switch to a
+	// different (possibly previously-used) code via resume().
 	function host(callbacks) {
 		callbacks = callbacks || {};
 		var dispatcher = makeDispatcher();
-		var code = randomCode();
-		var sessionRef = db.ref("sessions/" + code);
-		var actionsRef = sessionRef.child("actions");
+		var sessionRef = null;
+		var actionsRef = null;
 
-		sessionRef.set({ createdAt: firebase.database.ServerValue.TIMESTAMP }).then(function() {
-			if (callbacks.onCode) callbacks.onCode(code);
-		}).catch(function(err) {
-			if (callbacks.onError) callbacks.onError(err);
-		});
+		function attachListeners() {
+			sessionRef.child("presence").on("value", function(snap) {
+				if (callbacks.onStatus) callbacks.onStatus(snap.numChildren());
+			});
 
-		sessionRef.child("presence").on("value", function(snap) {
-			if (callbacks.onStatus) callbacks.onStatus(snap.numChildren());
-		});
+			actionsRef.on("child_added", function(snap) {
+				var msg = snap.val();
+				actionsRef.child(snap.key).remove();
+				if (msg && msg.type) dispatcher.dispatch(msg.type, msg.payload);
+			});
+		}
 
-		actionsRef.on("child_added", function(snap) {
-			var msg = snap.val();
-			actionsRef.child(snap.key).remove();
-			if (msg && msg.type) dispatcher.dispatch(msg.type, msg.payload);
-		});
+		function detachListeners() {
+			if (sessionRef) sessionRef.child("presence").off();
+			if (actionsRef) actionsRef.off();
+		}
+
+		function startNew() {
+			var code = randomCode();
+			sessionRef = db.ref("sessions/" + code);
+			actionsRef = sessionRef.child("actions");
+
+			sessionRef.set({ createdAt: firebase.database.ServerValue.TIMESTAMP }).then(function() {
+				attachListeners();
+				if (callbacks.onCode) callbacks.onCode(code);
+			}).catch(function(err) {
+				if (callbacks.onError) callbacks.onError(err);
+			});
+		}
+
+		// Switches the active session to a previously-used code, handing
+		// back its last known state (or an error if that code has none).
+		function resume(code, onResume, onResumeError) {
+			var targetRef = db.ref("sessions/" + code);
+
+			targetRef.child("broadcast").once("value").then(function(snap) {
+				if (!snap.exists()) {
+					var err = { type: "session-not-found" };
+					if (onResumeError) onResumeError(err); else if (callbacks.onError) callbacks.onError(err);
+					return;
+				}
+
+				detachListeners();
+				sessionRef = targetRef;
+				actionsRef = sessionRef.child("actions");
+				attachListeners();
+
+				if (callbacks.onCode) callbacks.onCode(code);
+				if (onResume) onResume(snap.val().payload);
+			}).catch(function(err) {
+				if (onResumeError) onResumeError(err); else if (callbacks.onError) callbacks.onError(err);
+			});
+		}
+
+		startNew();
 
 		return {
 			on: dispatcher.on,
 			broadcast: function(type, payload) {
+				if (!sessionRef) return;
 				sessionRef.child("broadcast").set({ type: type, payload: payload === undefined ? null : payload });
-			}
+			},
+			resume: resume
 		};
 	}
 
@@ -80,6 +122,17 @@
 		var sessionRef = db.ref("sessions/" + code);
 		var actionsRef = sessionRef.child("actions");
 		var presenceRef = null;
+
+		function broadcastListener(snap) {
+			var msg = snap.val();
+			if (msg && msg.type) dispatcher.dispatch(msg.type, msg.payload);
+		}
+
+		function connectedListener(snap) {
+			if (snap.val() === false && presenceRef) {
+				if (callbacks.onDisconnected) callbacks.onDisconnected();
+			}
+		}
 
 		function start() {
 			sessionRef.once("value").then(function(snap) {
@@ -92,10 +145,7 @@
 				presenceRef.set(true);
 				presenceRef.onDisconnect().remove();
 
-				sessionRef.child("broadcast").on("value", function(snap2) {
-					var msg = snap2.val();
-					if (msg && msg.type) dispatcher.dispatch(msg.type, msg.payload);
-				});
+				sessionRef.child("broadcast").on("value", broadcastListener);
 
 				if (callbacks.onOpen) callbacks.onOpen();
 			}).catch(function(err) {
@@ -103,11 +153,7 @@
 			});
 		}
 
-		db.ref(".info/connected").on("value", function(snap) {
-			if (snap.val() === false && presenceRef) {
-				if (callbacks.onDisconnected) callbacks.onDisconnected();
-			}
-		});
+		db.ref(".info/connected").on("value", connectedListener);
 
 		start();
 
@@ -118,6 +164,16 @@
 			},
 			reconnect: function() {
 				start();
+			},
+			leave: function() {
+				db.ref(".info/connected").off("value", connectedListener);
+				sessionRef.child("broadcast").off("value", broadcastListener);
+
+				if (presenceRef) {
+					presenceRef.onDisconnect().cancel();
+					presenceRef.remove();
+					presenceRef = null;
+				}
 			}
 		};
 	}

@@ -103,6 +103,16 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 	opacity: 0.8;
 }
 
+#status-actions {
+	display: flex;
+	gap: 8px;
+}
+
+#status-actions button {
+	padding: 6px 10px;
+	font-size: 14px;
+}
+
 #photo-input {
 	display: none;
 }
