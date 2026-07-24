@@ -154,13 +154,6 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 	opacity: 0.8;
 }
 
-.roster-row .delta-input {
-	flex: 0 0 auto;
-	width: 64px;
-
-	text-align: center;
-}
-
 .roster-row .delete-button {
 	flex: 0 0 auto;
 
@@ -173,12 +166,66 @@ input[type="text"]::placeholder, input[type="number"]::placeholder {
 	margin-bottom: 24px;
 }
 
-#task-section {
+#task-history {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+
+	margin-bottom: 8px;
+}
+
+#task-history:empty {
+	margin-bottom: 0;
+}
+
+.task-card, #new-task {
 	background: rgba(255, 255, 255, 0.06);
 	border-radius: 8px;
 
 	padding: 12px;
 	margin-bottom: 16px;
+}
+
+.task-name-input {
+	width: 100%;
+	margin-bottom: 10px;
+}
+
+.score-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+
+	margin-bottom: 8px;
+}
+
+.score-row-label {
+	flex: 1 1 auto;
+	min-width: 0;
+
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.score-row-input {
+	flex: 0 0 auto;
+	width: 64px;
+
+	text-align: center;
+}
+
+.task-card-actions {
+	display: flex;
+	gap: 10px;
+}
+
+.task-card-actions button {
+	flex: 1 1 auto;
+}
+
+.task-delete-button {
+	background-color: rgba(255, 255, 255, 0.08);
 }
 
 #submit-task-button {

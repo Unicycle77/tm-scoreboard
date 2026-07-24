@@ -5,10 +5,12 @@
 
 (function() {
 	var contestants = [];
+	var tasks = [];
 
 	var locked = false;
 	var animating = false;
 	var nextId = 1;
+	var nextTaskId = 1;
 	var sync = null;
 
 	var main = document.querySelector("main");
@@ -50,14 +52,36 @@
 		return null;
 	}
 
+	function findTask(id) {
+		for (var i = 0; i < tasks.length; ++i) {
+			if (tasks[i].id === id) return tasks[i];
+		}
+		return null;
+	}
+
+	function totalFor(id) {
+		var sum = 0;
+		for (var i = 0; i < tasks.length; ++i) {
+			sum += tasks[i].scores[id] || 0;
+		}
+		return sum;
+	}
+
+	function recomputeScores() {
+		contestants.forEach(function(con) {
+			con.score = totalFor(con.id);
+		});
+	}
+
 	function broadcastState() {
 		if (!sync) return;
 
 		sync.broadcast("state", {
 			locked: locked,
 			contestants: contestants.map(function(c) {
-				return { id: c.id, name: c.name, image: c.image, score: c.score };
-			})
+				return { id: c.id, name: c.name, image: c.image };
+			}),
+			tasks: tasks
 		});
 	}
 
@@ -181,7 +205,12 @@
 			var score = !!input.value ? parseFloat(input.value) : 0;
 
 			if (con.score != score) {
-				con.score = score;
+				tasks.push({
+					id: nextTaskId++,
+					name: "Manual Adjustment",
+					scores: (function() { var s = {}; s[con.id] = score - con.score; return s; })()
+				});
+				recomputeScores();
 				showPlay();
 				broadcastState();
 			}
@@ -461,21 +490,29 @@
 		broadcastState();
 	});
 
-	sync.on("submitTask", function(payload) {
-		var deltas = payload.deltas || {};
-		var changed = false;
+	sync.on("saveTask", function(payload) {
+		var task = payload.id != null ? findTask(payload.id) : null;
 
-		for (var idStr in deltas) {
-			var con = findContestant(parseInt(idStr, 10));
-			if (!con) continue;
-			con.score += deltas[idStr];
-			changed = true;
+		if (task) {
+			task.name = payload.name || "";
+			task.scores = payload.scores || {};
+		} else {
+			tasks.push({ id: nextTaskId++, name: payload.name || "", scores: payload.scores || {} });
 		}
 
-		if (changed) {
-			showPlay();
-			broadcastState();
-		}
+		recomputeScores();
+		showPlay();
+		broadcastState();
+	});
+
+	sync.on("removeTask", function(payload) {
+		var idx = tasks.findIndex(function(t) { return t.id === payload.id; });
+		if (idx === -1) return;
+
+		tasks.splice(idx, 1);
+		recomputeScores();
+		showPlay();
+		broadcastState();
 	});
 
 	sync.on("play", function() {

@@ -9,14 +9,15 @@
 	var reconnectButton = document.querySelector("#reconnect-button");
 	var roster = document.querySelector("#roster");
 	var addPlayerButton = document.querySelector("#add-player-button");
-	var taskLabel = document.querySelector("#task-label");
+	var taskHistory = document.querySelector("#task-history");
+	var newTaskNameInput = document.querySelector("#new-task-name");
+	var newTaskScoresEl = document.querySelector("#new-task-scores");
 	var submitTaskButton = document.querySelector("#submit-task-button");
 	var revealButton = document.querySelector("#reveal-button");
 	var photoInput = document.querySelector("#photo-input");
 
 	var session = null;
-	var state = { contestants: [], locked: false };
-	var taskNumber = 1;
+	var state = { contestants: [], tasks: [], locked: false };
 	var photoTargetId = null;
 
 	function resizeImageFile(file, maxDim, quality) {
@@ -47,9 +48,55 @@
 		});
 	}
 
+	function totalFor(id) {
+		var sum = 0;
+		(state.tasks || []).forEach(function(t) {
+			sum += t.scores[id] || 0;
+		});
+		return sum;
+	}
+
 	function setStatus(text, showReconnect) {
 		statusText.innerText = text;
 		reconnectButton.classList.toggle("hidden", !showReconnect);
+	}
+
+	function renderScoreInputs(container, existingScores) {
+		container.innerHTML = "";
+
+		state.contestants.forEach(function(con, index) {
+			var row = document.createElement("div");
+			row.classList.add("score-row");
+
+			var label = document.createElement("span");
+			label.classList.add("score-row-label");
+			label.innerText = con.name || ("Player " + (index + 1));
+
+			var input = document.createElement("input");
+			input.type = "number";
+			input.classList.add("score-row-input");
+			input.placeholder = "0";
+			input.dataset.id = con.id;
+
+			if (existingScores && existingScores[con.id]) {
+				input.value = existingScores[con.id];
+			}
+
+			row.appendChild(label);
+			row.appendChild(input);
+			container.appendChild(row);
+		});
+	}
+
+	function collectScores(container) {
+		var scores = {};
+
+		container.querySelectorAll(".score-row-input").forEach(function(input) {
+			var val = parseFloat(input.value);
+			if (!isNaN(val) && val !== 0) scores[input.dataset.id] = val;
+		});
+
+		return scores;
 	}
 
 	function renderRoster() {
@@ -78,18 +125,11 @@
 
 			var total = document.createElement("div");
 			total.classList.add("total-score");
-			total.innerText = con.score;
-
-			var deltaInput = document.createElement("input");
-			deltaInput.classList.add("delta-input");
-			deltaInput.type = "number";
-			deltaInput.placeholder = "+/-";
-			deltaInput.dataset.id = con.id;
+			total.innerText = totalFor(con.id);
 
 			row.appendChild(thumb);
 			row.appendChild(nameInput);
 			row.appendChild(total);
-			row.appendChild(deltaInput);
 
 			if (!state.locked) {
 				var del = document.createElement("button");
@@ -105,6 +145,71 @@
 		});
 
 		addPlayerButton.classList.toggle("hidden", state.locked);
+	}
+
+	function renderTaskHistory() {
+		taskHistory.innerHTML = "";
+
+		(state.tasks || []).map(function(task, i) {
+			return { task: task, position: i + 1 };
+		}).reverse().forEach(function(entry) {
+			var task = entry.task;
+
+			var card = document.createElement("div");
+			card.classList.add("task-card");
+
+			var nameInput = document.createElement("input");
+			nameInput.type = "text";
+			nameInput.classList.add("task-name-input");
+			nameInput.placeholder = "Task " + entry.position;
+			nameInput.value = task.name || "";
+
+			var scoresEl = document.createElement("div");
+			renderScoreInputs(scoresEl, task.scores);
+
+			var actions = document.createElement("div");
+			actions.classList.add("task-card-actions");
+
+			var saveButton = document.createElement("button");
+			saveButton.innerText = "Save";
+			saveButton.addEventListener("click", function() {
+				session.send("saveTask", {
+					id: task.id,
+					name: nameInput.value,
+					scores: collectScores(scoresEl)
+				});
+			});
+
+			var deleteButton = document.createElement("button");
+			deleteButton.classList.add("task-delete-button");
+			deleteButton.innerText = "Delete";
+			deleteButton.addEventListener("click", function() {
+				if (confirm("Delete this task? This can't be undone.")) {
+					session.send("removeTask", { id: task.id });
+				}
+			});
+
+			actions.appendChild(saveButton);
+			actions.appendChild(deleteButton);
+
+			card.appendChild(nameInput);
+			card.appendChild(scoresEl);
+			card.appendChild(actions);
+
+			taskHistory.appendChild(card);
+		});
+	}
+
+	function renderNewTask() {
+		newTaskNameInput.placeholder = "Task " + ((state.tasks || []).length + 1) + " (optional name)";
+		newTaskNameInput.value = "";
+		renderScoreInputs(newTaskScoresEl, {});
+	}
+
+	function render() {
+		renderRoster();
+		renderTaskHistory();
+		renderNewTask();
 	}
 
 	function connect(code) {
@@ -138,7 +243,7 @@
 
 		session.on("state", function(payload) {
 			state = payload;
-			renderRoster();
+			render();
 		});
 	}
 
@@ -158,23 +263,11 @@
 	});
 
 	submitTaskButton.addEventListener("click", function() {
-		var deltas = {};
-		var inputs = roster.querySelectorAll(".delta-input");
+		var scores = collectScores(newTaskScoresEl);
+		if (Object.keys(scores).length === 0) return;
 
-		inputs.forEach(function(input) {
-			var val = parseFloat(input.value);
-			if (!isNaN(val) && val !== 0) {
-				deltas[input.dataset.id] = val;
-			}
-		});
-
-		if (Object.keys(deltas).length === 0) return;
-
-		session.send("submitTask", { deltas: deltas });
-
-		inputs.forEach(function(input) { input.value = ""; });
-		taskNumber++;
-		taskLabel.innerText = "Task " + taskNumber;
+		session.send("saveTask", { id: null, name: newTaskNameInput.value, scores: scores });
+		renderNewTask();
 	});
 
 	revealButton.addEventListener("click", function() {
