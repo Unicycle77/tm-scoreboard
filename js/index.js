@@ -425,7 +425,8 @@
 			broadcastState();
 		},
 		onError: function(err) {
-			pairingStatusEl.innerText = "Connection error";
+			console.error("TMSync host error", err);
+			pairingStatusEl.innerText = "Connection error" + ((err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "");
 		}
 	});
 

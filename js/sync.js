@@ -1,13 +1,24 @@
 /*
- * Shared PeerJS wrapper used by both index.html (host/display) and
- * control.html (join/control). Wraps Peer/DataConnection setup behind a
- * small host()/join() API so both pages register message handlers the
- * same way. Uses PeerJS's free public cloud broker (default `new Peer()`
- * config) only for signaling; app data flows peer-to-peer once connected.
+ * Shared Firebase Realtime Database wrapper used by both index.html
+ * (host/display) and control.html (join/control). Wraps a small
+ * host()/join() API, matching the shape both pages register message
+ * handlers against, so index.js/control.js don't need to know the
+ * transport underneath. Uses plain HTTPS/WebSocket to Firebase's
+ * servers — no peer-to-peer NAT/TURN traversal involved.
  */
 (function() {
 	var CODE_PREFIX = "tms-";
 	var CODE_CHARS = "23456789abcdefghjkmnpqrstuvwxyz"; // no 0/o/1/i/l
+
+	var firebaseConfig = {
+		apiKey: "YOUR_FIREBASE_API_KEY_HERE",
+		authDomain: "taskmaster-scoreboard-8d913.firebaseapp.com",
+		databaseURL: "https://taskmaster-scoreboard-8d913-default-rtdb.firebaseio.com",
+		projectId: "taskmaster-scoreboard-8d913"
+	};
+
+	firebase.initializeApp(firebaseConfig);
+	var db = firebase.database();
 
 	function randomCode() {
 		var code = "";
@@ -29,112 +40,83 @@
 		};
 	}
 
-	// Display/host side: owns a fixed-id Peer, accepts many inbound connections.
+	// Display/host side: owns a session at /sessions/{code}, accepts
+	// actions pushed by any number of control clients.
 	function host(callbacks) {
 		callbacks = callbacks || {};
 		var dispatcher = makeDispatcher();
-		var connections = [];
-		var peer = null;
+		var code = randomCode();
+		var sessionRef = db.ref("sessions/" + code);
+		var actionsRef = sessionRef.child("actions");
 
-		function attachConnection(conn) {
-			connections.push(conn);
+		sessionRef.set({ createdAt: firebase.database.ServerValue.TIMESTAMP }).then(function() {
+			if (callbacks.onCode) callbacks.onCode(code);
+		}).catch(function(err) {
+			if (callbacks.onError) callbacks.onError(err);
+		});
 
-			conn.on("data", function(msg) {
-				if (msg && msg.type) dispatcher.dispatch(msg.type, msg.payload);
-			});
+		sessionRef.child("presence").on("value", function(snap) {
+			if (callbacks.onStatus) callbacks.onStatus(snap.numChildren());
+		});
 
-			conn.on("open", function() {
-				if (callbacks.onStatus) callbacks.onStatus(connections.length);
-				if (callbacks.onConnection) callbacks.onConnection();
-			});
-
-			conn.on("close", function() {
-				var idx = connections.indexOf(conn);
-				if (idx !== -1) connections.splice(idx, 1);
-				if (callbacks.onStatus) callbacks.onStatus(connections.length);
-			});
-		}
-
-		function start() {
-			var code = randomCode();
-			peer = new Peer(code);
-
-			peer.on("open", function() {
-				if (callbacks.onCode) callbacks.onCode(code);
-			});
-
-			peer.on("connection", attachConnection);
-
-			peer.on("error", function(err) {
-				if (err && err.type === "unavailable-id") {
-					peer.destroy();
-					start();
-					return;
-				}
-				if (callbacks.onError) callbacks.onError(err);
-			});
-		}
-
-		start();
+		actionsRef.on("child_added", function(snap) {
+			var msg = snap.val();
+			actionsRef.child(snap.key).remove();
+			if (msg && msg.type) dispatcher.dispatch(msg.type, msg.payload);
+		});
 
 		return {
 			on: dispatcher.on,
 			broadcast: function(type, payload) {
-				for (var i = 0; i < connections.length; ++i) {
-					if (connections[i].open) connections[i].send({ type: type, payload: payload });
-				}
+				sessionRef.child("broadcast").set({ type: type, payload: payload === undefined ? null : payload });
 			}
 		};
 	}
 
-	// Control side: connects out to a host's fixed peer id.
+	// Control side: joins an existing session by code.
 	function join(code, callbacks) {
 		callbacks = callbacks || {};
 		var dispatcher = makeDispatcher();
-		var peer = null;
-		var conn = null;
+		var sessionRef = db.ref("sessions/" + code);
+		var actionsRef = sessionRef.child("actions");
+		var presenceRef = null;
 
 		function start() {
-			peer = new Peer();
+			sessionRef.once("value").then(function(snap) {
+				if (!snap.exists()) {
+					if (callbacks.onError) callbacks.onError({ type: "session-not-found" });
+					return;
+				}
 
-			peer.on("open", function() {
-				conn = peer.connect(code);
+				presenceRef = sessionRef.child("presence").push();
+				presenceRef.set(true);
+				presenceRef.onDisconnect().remove();
 
-				conn.on("open", function() {
-					if (callbacks.onOpen) callbacks.onOpen();
-				});
-
-				conn.on("data", function(msg) {
+				sessionRef.child("broadcast").on("value", function(snap2) {
+					var msg = snap2.val();
 					if (msg && msg.type) dispatcher.dispatch(msg.type, msg.payload);
 				});
 
-				conn.on("close", function() {
-					if (callbacks.onClose) callbacks.onClose();
-				});
-
-				conn.on("error", function(err) {
-					if (callbacks.onError) callbacks.onError(err);
-				});
-			});
-
-			peer.on("disconnected", function() {
-				if (callbacks.onDisconnected) callbacks.onDisconnected();
-			});
-
-			peer.on("error", function(err) {
+				if (callbacks.onOpen) callbacks.onOpen();
+			}).catch(function(err) {
 				if (callbacks.onError) callbacks.onError(err);
 			});
 		}
+
+		db.ref(".info/connected").on("value", function(snap) {
+			if (snap.val() === false && presenceRef) {
+				if (callbacks.onDisconnected) callbacks.onDisconnected();
+			}
+		});
 
 		start();
 
 		return {
 			on: dispatcher.on,
 			send: function(type, payload) {
-				if (conn && conn.open) conn.send({ type: type, payload: payload });
+				actionsRef.push({ type: type, payload: payload === undefined ? null : payload });
 			},
 			reconnect: function() {
-				if (peer && !peer.destroyed) peer.destroy();
 				start();
 			}
 		};

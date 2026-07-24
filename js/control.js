@@ -120,17 +120,18 @@
 				params.set("code", code);
 				history.replaceState(null, "", "?" + params.toString());
 			},
-			onClose: function() {
-				setStatus("Disconnected", true);
-			},
 			onDisconnected: function() {
 				setStatus("Disconnected", true);
 			},
 			onError: function(err) {
+				console.error("TMSync join error", err);
+
+				var reason = (err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "";
+
 				if (controlScreen.classList.contains("hidden")) {
-					connectError.innerText = "Couldn't connect — check the code and try again.";
+					connectError.innerText = "Couldn't connect" + reason + " — check the code and try again.";
 				} else {
-					setStatus("Connection error", true);
+					setStatus("Connection error" + reason, true);
 				}
 			}
 		});
