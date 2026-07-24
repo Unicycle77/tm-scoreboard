@@ -20,7 +20,7 @@
 	var photoInput = document.querySelector("#photo-input");
 
 	var session = null;
-	var state = { contestants: [], tasks: [], locked: false };
+	var state = { contestants: [], tasks: [] };
 	var photoTargetId = null;
 	var currentCode = "";
 
@@ -51,7 +51,6 @@
 			reader.readAsDataURL(file);
 		});
 	}
-
 
 	function setStatus(text, showReconnect) {
 		statusText.innerText = text;
@@ -128,20 +127,16 @@
 			row.appendChild(nameInput);
 			row.appendChild(total);
 
-			if (!state.locked) {
-				var del = document.createElement("button");
-				del.classList.add("delete-button");
-				del.innerText = "×";
-				del.addEventListener("click", function() {
-					session.send("removeContestant", { id: con.id });
-				});
-				row.appendChild(del);
-			}
+			var del = document.createElement("button");
+			del.classList.add("delete-button");
+			del.innerText = "×";
+			del.addEventListener("click", function() {
+				session.send("removeContestant", { id: con.id });
+			});
+			row.appendChild(del);
 
 			roster.appendChild(row);
 		});
-
-		addPlayerButton.classList.toggle("hidden", state.locked);
 	}
 
 	function renderTaskHistory() {
@@ -272,7 +267,7 @@
 			session = null;
 		}
 
-		state = { contestants: [], tasks: [], locked: false };
+		state = { contestants: [], tasks: [] };
 		render();
 
 		currentCode = "";

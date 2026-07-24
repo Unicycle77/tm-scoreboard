@@ -481,7 +481,6 @@
 	});
 
 	sync.on("addContestant", function() {
-		if (locked) return;
 		addContestant();
 		refreshContestants();
 		resize();
@@ -489,7 +488,6 @@
 	});
 
 	sync.on("removeContestant", function(payload) {
-		if (locked) return;
 		removeContestant(payload.id);
 		refreshContestants();
 		resize();
