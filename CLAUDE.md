@@ -20,7 +20,7 @@ npx playwright test -g "some test name substring"
 
 The e2e suite requires `js/firebase-config.js` to exist (copy `js/firebase-config.example.js` and fill in a real Firebase project's config — see README for the full walkthrough) and hits that project for real; there's no mocked/local backend. It runs serially (`fullyParallel: false, workers: 1` in `playwright.config.js`) since many parallel tests against one shared Firebase project caused flaky timeouts.
 
-Node 18+ is only needed to run the test suite — the app itself has no build step or Node dependency; `npm start` just shells out to `python3 serve.py`.
+Node 18+ is only needed to run the test suite — the app itself has no build step or Node dependency; `npm start` just shells out to `python3 serve.py`. A `.nvmrc` pins Node 20; run `nvm use` if your default `node` is older (test/e2e requires 18+ and will fail confusingly on an old system Node otherwise).
 
 ## Architecture
 
@@ -45,3 +45,4 @@ Sync model (`js/sync.js`):
 ## Conventions
 
 - Do not add a `Co-Authored-By: Claude ...` trailer to commit messages in this repo.
+- `index.html` and `control.html` load local `js/*.js` and `css/*.css` with a `?v=YYYYMMDDx` cache-busting query param (e.g. `?v=20260724f`). **Bump the letter suffix (or date) on every file you change**, or browsers — mobile Safari in particular — will keep serving the stale cached version despite `serve.py`'s no-cache response headers, since the query param is what actually changes the URL. Each `<script>`/`<link>` has its own independent version — only bump the ones for files you actually touched.
