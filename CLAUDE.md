@@ -1,3 +1,48 @@
-# Working in this repo
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```
+npm start          # serve the site at http://localhost:8420 (python3 serve.py — no build step)
+npm test           # unit + e2e
+npm run test:unit  # node --test test/unit — pure logic only, no browser/network
+npm run test:e2e   # playwright test — drives real pages against your Firebase project
+```
+
+Running a single test:
+```
+node --test test/unit/scoring.test.js
+npx playwright test test/e2e/tasks.spec.js
+npx playwright test -g "some test name substring"
+```
+
+The e2e suite requires `js/firebase-config.js` to exist (copy `js/firebase-config.example.js` and fill in a real Firebase project's config — see README for the full walkthrough) and hits that project for real; there's no mocked/local backend. It runs serially (`fullyParallel: false, workers: 1` in `playwright.config.js`) since many parallel tests against one shared Firebase project caused flaky timeouts.
+
+Node 18+ is only needed to run the test suite — the app itself has no build step or Node dependency; `npm start` just shells out to `python3 serve.py`. A `.nvmrc` pins Node 20; run `nvm use` if your default `node` is older (test/e2e requires 18+ and will fail confusingly on an old system Node otherwise).
+
+## Architecture
+
+Two independent static HTML entry points, no bundler, no framework, plain ES5-style JS (`var`, IIFEs) loaded via `<script>` tags in dependency order:
+
+- **`index.html`** — the display/host page (meant for a TV or shared screen). Loads `js/index.js`, which owns the canonical game state (contestants, tasks, locked/revealed) and is the single source of truth broadcast to any connected control(s).
+- **`control.html`** — the remote-control page (meant for a phone). Loads `js/control.js`, a thin remote input surface: it renders UI from the last state broadcast it received and sends action messages (`addContestant`, `saveTask`, `play`, etc.) rather than mutating state locally. `index.js` is always authoritative and echoes the recomputed state back down after every action.
+
+Shared modules, loaded by both pages:
+- **`js/scoring.js`** — pure, DOM-free and Firebase-free task/scoring logic (`totalFor`, `computeScores`, `applySaveTask`, `applyRemoveTask`). Exports as `window.TMScoring` in the browser or a CommonJS module under Node, via the same `typeof module !== "undefined" ? module.exports : root.X` pattern — follow it for any new shared pure-logic module, since it's what makes `test/unit/scoring.test.js` possible without a bundler.
+- **`js/sync.js`** — the only thing that talks to Firebase. Exposes `TMSync.host()` (display side) and `TMSync.join()` (control side), each returning an `on()`/dispatch-style pub-sub object so `index.js`/`control.js` never touch the Realtime Database directly.
+- **`js/vendor/`** — third-party libraries (Firebase compat SDK, qrcode) checked in as plain scripts rather than npm+bundler, consistent with the no-build-step approach.
+
+Sync model (`js/sync.js`):
+- Each game session lives at `/sessions/{code}` in the Realtime Database. `code` is a 4-char string from a fixed charset (`23456789abcdefghjkmnpqrstuvwxyz` — no `0`/`o`/`1`/`i`/`l`), always normalized to lowercase before use as a DB key, but displayed uppercase (via CSS `text-transform`, not by altering the stored value).
+- `host()` owns the session: it broadcasts full state to `sessions/{code}/broadcast` and consumes control actions pushed to `sessions/{code}/actions` (each action is deleted from the DB immediately after being dispatched). It supports `resume(code, ...)` to switch to a previously-used session and `startNew()` for a fresh one, and can boot by silently resuming a `localStorage`-remembered code — falling back to `startNew()` if that session no longer exists — so refreshing the display page reconnects to the same game instead of starting a new one.
+- `join()` is the control-side counterpart: reads the session once, subscribes to its `broadcast` node, and pushes actions onto `actions`. Presence is tracked via pushed keys under `sessions/{code}/presence` with `onDisconnect().remove()`.
+- Security model: Realtime Database rules scope all read/write access to `sessions/$code` (see README) — knowing a session's code is equivalent to having access to it, the same trust model as the pairing code/QR itself. Nothing else in the database is exposed.
+
+`serve.py` is a plain Python static file server with cache-disabling response headers (mobile Safari was observed caching HTML aggressively) — it is not a dev server with hot reload or a build step, because there isn't one. Editing any file takes effect on the next request with no restart needed.
+
+## Conventions
 
 - Do not add a `Co-Authored-By: Claude ...` trailer to commit messages in this repo.
+- `index.html` and `control.html` load local `js/*.js` and `css/*.css` with a `?v=YYYYMMDDx` cache-busting query param (e.g. `?v=20260724f`). **Bump the letter suffix (or date) on every file you change**, or browsers — mobile Safari in particular — will keep serving the stale cached version despite `serve.py`'s no-cache response headers, since the query param is what actually changes the URL. Each `<script>`/`<link>` has its own independent version — only bump the ones for files you actually touched.
