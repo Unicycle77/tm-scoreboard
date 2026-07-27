@@ -13,7 +13,7 @@ test.describe("pairing", function() {
 		await page.goto("/index.html");
 
 		code = await getDisplayCode(page);
-		expect(code).toMatch(/^[23456789abcdefghjkmnpqrstuvwxyz]{4}$/);
+		expect(code).toMatch(/^[23456789abcdefghjkmnpqrstuvwxyz]{6}$/);
 
 		const control = await context.newPage();
 		await control.goto("/control.html?code=" + code);

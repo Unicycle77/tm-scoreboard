@@ -26,30 +26,30 @@ test.describe("session lifecycle", function() {
 	});
 
 	test("a colliding random code is retried instead of overwriting the existing session", async function({ page }) {
-		// force randomCode()'s first attempt to land on "2222" and its retry
-		// on "hhhh" (Math.random() -> 0 picks charset index 0 four times in a
+		// force randomCode()'s first attempt to land on "222222" and its retry
+		// on "hhhhhh" (Math.random() -> 0 picks charset index 0 six times in a
 		// row; 0.5 picks index 15) so the collision is deterministic instead
-		// of a ~1-in-500,000 shot
+		// of an astronomically unlikely shot
 		await page.addInitScript(function() {
 			var calls = 0;
 			Math.random = function() {
 				calls++;
-				return calls <= 4 ? 0 : 0.5;
+				return calls <= 6 ? 0 : 0.5;
 			};
 		});
 
 		const collidingMarker = { createdAt: 1, sentinel: "pre-existing-game" };
-		await writeSession("2222", collidingMarker);
+		await writeSession("222222", collidingMarker);
 
 		await page.goto("/index.html");
 		code = await getDisplayCode(page);
 
-		expect(code).toBe("hhhh"); // took the retry, not the colliding code
+		expect(code).toBe("hhhhhh"); // took the retry, not the colliding code
 
-		const collidingSession = await readSession("2222");
+		const collidingSession = await readSession("222222");
 		expect(collidingSession).toEqual(collidingMarker); // left untouched
 
-		await deleteSession("2222");
+		await deleteSession("222222");
 	});
 
 	test("New Game discards an untouched game but keeps a customized one resumable", async function({ page, context }) {

@@ -60,6 +60,15 @@ The display and control pages sync over a Firebase Realtime Database. Each perso
 
 That's it — `npm start`, open `index.html`, click "Remote" to get a pairing code/QR, and open `control.html` (or scan the code) on another device. Seeing "1 device connected" after opening both confirms it's wired up correctly.
 
+### Security notes
+
+The rules above mean a session's code *is* its access control — no login, no per-user permissions. That's intentionally lightweight for a casual game night, but it's weaker than "someone has to see your screen or scan your QR code" implies: Firebase Realtime Database enforces no rate limiting and the rules don't require authentication, so a script can guess codes directly against Firebase's API without a human ever seeing one.
+
+Codes are 6 characters from a 31-character alphabet (~888 million possible codes, `CODE_LENGTH` in `js/sync.js`) specifically to make that impractical — it was originally 4 characters (~924k codes), which was a small enough space to make untargeted brute-forcing a real, if low-stakes, possibility rather than a purely theoretical one. 6 characters raises the bar significantly; it doesn't make brute-forcing impossible against a well-resourced, targeted attacker, just no longer realistic as an idle/opportunistic attack. Given there's nothing sensitive in a scoreboard and sessions are short-lived, that trade-off is accepted rather than going further. If you want it hardened further:
+- **Even longer codes** are the cheapest next step — bump `CODE_LENGTH` in `js/sync.js`. No new dependencies or infrastructure, at the cost of a code that's more tedious to read aloud or type by hand (QR scanning is unaffected).
+- **Firebase App Check** is the thorough fix. Attaches an attestation token (via reCAPTCHA v3, free) to every request and lets you require a valid token in the RTDB rules, which blocks scripts talking to Firebase directly outside a real instance of this app in a browser — regardless of code length. Bigger lift: register a reCAPTCHA v3 site, add the App Check SDK to `js/vendor/`, and initialize it before other Firebase calls in both `index.js` and `control.js`.
+- Security-rules-based rate limiting doesn't help here — rules can throttle repeated writes to a *known* path, but can't limit how many different codes a client tries, since each guess targets an unrelated path with no shared state to check against.
+
 ## Running the tests
 
 Requires **Node 18+** (check with `node --version`; if you're on an older default, `nvm install 20 && nvm use 20` works well).
