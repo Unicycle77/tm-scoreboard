@@ -5,7 +5,55 @@
 
 (function() {
 	var LAST_CODE_KEY = "tm-scoreboard-last-code";
-	var initialCode = localStorage.getItem(LAST_CODE_KEY);
+
+	// A per-device record of games this display has hosted or resumed, for
+	// history.html's list — never synced anywhere, just localStorage. Kept
+	// in sync with the actual session lifecycle: touched on every broadcast
+	// (so the player-name snapshot stays current) and pruned whenever a
+	// code is confirmed gone (discarded via New Game, or a resume attempt
+	// that came back session-not-found).
+	var GAME_HISTORY_KEY = "tm-scoreboard-game-history";
+
+	function loadGameHistory() {
+		try {
+			return JSON.parse(localStorage.getItem(GAME_HISTORY_KEY)) || [];
+		} catch (e) {
+			return [];
+		}
+	}
+
+	function saveGameHistory(games) {
+		localStorage.setItem(GAME_HISTORY_KEY, JSON.stringify(games));
+	}
+
+	function touchGameHistory(code, playerNames) {
+		if (!code) return;
+
+		var games = loadGameHistory();
+		var entry = games.filter(function(g) { return g.code === code; })[0];
+
+		if (!entry) {
+			entry = { code: code, startedAt: Date.now(), playerNames: [] };
+			games.push(entry);
+		}
+
+		entry.playerNames = playerNames;
+		saveGameHistory(games);
+	}
+
+	function removeFromGameHistory(code) {
+		if (!code) return;
+		saveGameHistory(loadGameHistory().filter(function(g) { return g.code !== code; }));
+	}
+
+	// A code clicked from history.html arrives as ?code=; it takes priority
+	// over the last-active-game memory below since it's an explicit choice.
+	// Consumed and stripped immediately so a later refresh (e.g. after
+	// starting a different game) doesn't re-resume this one from a stale URL.
+	var urlCode = new URLSearchParams(location.search).get("code");
+	if (urlCode) history.replaceState(null, "", location.pathname);
+
+	var initialCode = urlCode || localStorage.getItem(LAST_CODE_KEY);
 
 	var contestants = [];
 	var tasks = [];
@@ -79,13 +127,17 @@
 	function broadcastState() {
 		if (!sync) return;
 
+		var contestantsPayload = contestants.map(function(c) {
+			return { id: c.id, name: c.name, image: c.image };
+		});
+
 		sync.broadcast("state", {
 			locked: locked,
-			contestants: contestants.map(function(c) {
-				return { id: c.id, name: c.name, image: c.image };
-			}),
+			contestants: contestantsPayload,
 			tasks: tasks
 		});
+
+		touchGameHistory(pairingCode, contestantsPayload.map(function(c) { return c.name || ""; }));
 	}
 
 	function addContestant(image) {
@@ -487,6 +539,8 @@
 	// placeholder roster a codeless first visit gets, since applyResumedState
 	// never ran to replace it.
 	function seedFreshGame() {
+		removeFromGameHistory(initialCode);
+
 		for (var i = 0; i < 5; ++i)
 			addContestant();
 
@@ -556,7 +610,10 @@
 		// startNew()'s write commits
 		booted = false;
 
-		if (discarding) sync.discard(pairingCode);
+		if (discarding) {
+			sync.discard(pairingCode);
+			removeFromGameHistory(pairingCode);
+		}
 
 		contestants = [];
 		tasks = [];
@@ -588,6 +645,7 @@
 		}, function(err) {
 			console.error("TMSync resume error", err);
 			resumeErrorEl.innerText = "Couldn't find that game" + ((err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "") + ".";
+			removeFromGameHistory(code);
 		});
 	});
 

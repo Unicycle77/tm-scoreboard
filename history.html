@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta http-equiv="X-UA-Compatible" content="IE=edge">
+
+		<title>Taskmaster Scoreboard - Past Games</title>
+
+		<link rel="shortcut icon" href="favicon.ico">
+		<link href="./css/history.css?v=20260726b" rel="stylesheet" type="text/css">
+		<link href="./fonts/veteran_typewriter.css" rel="stylesheet" type="text/css">
+	</head>
+
+	<body>
+		<div id="history-header">
+			<h1>Past Games</h1>
+			<a href="index.html">&larr; Back to display</a>
+		</div>
+
+		<p>Games created or resumed on this device — this list isn't synced anywhere else. Click a code to rejoin it.</p>
+
+		<input type="text" id="search-input" placeholder="Search by code or player name&hellip;" aria-label="Search past games" autocomplete="off">
+
+		<div id="history-table-wrapper">
+			<table id="history-table">
+				<thead>
+					<tr>
+						<th data-sort="code">Code</th>
+						<th data-sort="startedAt">Start Date</th>
+						<th data-sort="playerNames">Players</th>
+						<th></th>
+					</tr>
+				</thead>
+				<tbody id="history-body"></tbody>
+			</table>
+		</div>
+
+		<p id="empty-message" class="hidden">No past games yet — start one from the display.</p>
+		<p id="no-results-message" class="hidden">No games match that search.</p>
+
+		<script src="js/vendor/firebase-app-compat.js" type="text/javascript"></script>
+		<script src="js/vendor/firebase-database-compat.js" type="text/javascript"></script>
+		<script src="js/firebase-config.js?v=20260724b" type="text/javascript"></script>
+		<script src="js/sync.js?v=20260726a" type="text/javascript"></script>
+		<script src="js/history.js?v=20260726b" type="text/javascript"></script>
+	</body>
+</html>

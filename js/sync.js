@@ -225,5 +225,14 @@
 		};
 	}
 
-	window.TMSync = { host: host, join: join };
+	// Permanently deletes a session's data, independent of any active
+	// host()/join() connection — used by history.html to let the user
+	// remove a past game outright (not just delist it from local history).
+	// Returns the underlying Firebase promise so callers can confirm
+	// completion before updating their own UI/storage.
+	function deleteSession(code) {
+		return db.ref("sessions/" + code.toLowerCase()).remove();
+	}
+
+	window.TMSync = { host: host, join: join, deleteSession: deleteSession };
 })();
