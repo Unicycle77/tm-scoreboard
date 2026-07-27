@@ -8,6 +8,10 @@
  */
 (function() {
 	var CODE_CHARS = "23456789abcdefghjkmnpqrstuvwxyz"; // no 0/o/1/i/l
+	// 6 chars from this 31-char alphabet is ~888M possible codes — long
+	// enough that guessing an active session's code isn't a realistic
+	// untargeted attack (see README's Security notes).
+	var CODE_LENGTH = 6;
 
 	if (!window.TM_FIREBASE_CONFIG) {
 		throw new Error("TM_FIREBASE_CONFIG is missing — copy js/firebase-config.example.js to js/firebase-config.js and fill in your Firebase project's config.");
@@ -18,7 +22,7 @@
 
 	function randomCode() {
 		var code = "";
-		for (var i = 0; i < 4; ++i) {
+		for (var i = 0; i < CODE_LENGTH; ++i) {
 			code += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
 		}
 		return code;
@@ -36,9 +40,9 @@
 		};
 	}
 
-	// Collisions are only expected to ever require a single retry (4 chars
-	// from a 31-char alphabet is ~924k codes), but this bounds it in case
-	// something else is wrong so a bug can't retry forever.
+	// Collisions are only expected to ever require a single retry (CODE_LENGTH
+	// chars from a 31-char alphabet is ~888M codes at length 6), but this
+	// bounds it in case something else is wrong so a bug can't retry forever.
 	var MAX_START_ATTEMPTS = 5;
 
 	// Display/host side: owns a session at /sessions/{code}, accepts
