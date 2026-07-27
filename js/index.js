@@ -20,8 +20,18 @@
 	// that state should actually be — either a freshly-seeded game, or one
 	// resumed from initialCode. Otherwise a control device connecting
 	// during that window could see a blank/placeholder state overwrite
-	// the real one it's about to receive.
+	// the real one it's about to receive. Also guards New Game's switch to
+	// a fresh session: local state resets synchronously, but sessionRef
+	// doesn't move to the new session until startNew()'s write commits —
+	// any presence/status event in that gap (e.g. a control device
+	// disconnecting) would otherwise broadcast the already-blanked local
+	// state into the OLD, still-current session, wiping it.
 	var booted = !initialCode;
+
+	// Set right before calling sync.startNew() from the New Game flow;
+	// tells the next onCode firing that it's this transition completing,
+	// so it can safely re-enable broadcasting and push the fresh state.
+	var awaitingFreshBroadcast = false;
 
 	var main = document.querySelector("main");
 	var fileInput = document.querySelector("#file-input");
@@ -495,6 +505,12 @@
 			qr.addData(getControlUrl(code));
 			qr.make();
 			pairingQrEl.innerHTML = qr.createSvgTag({ scalable: true });
+
+			if (awaitingFreshBroadcast) {
+				awaitingFreshBroadcast = false;
+				booted = true;
+				broadcastState();
+			}
 		},
 		onResume: applyResumedState,
 		onResumeFailed: seedFreshGame,
@@ -511,13 +527,34 @@
 		}
 	}, initialCode);
 
+	// True if the current game has never been customized — still the
+	// pristine roster/task-free shape either a fresh boot or a "New Game"
+	// click leaves it in. Used to decide whether starting another game can
+	// safely discard this one instead of leaving it around forever just to
+	// honor a "still resumable" promise nothing would ever actually resume.
+	function isDefaultState() {
+		return !locked && tasks.length === 0 && contestants.every(function(c) {
+			return !c.name && (c.score || 0) === 0;
+		});
+	}
+
 	newGameButton.addEventListener("mouseup", function(evt) {
 		evt.stopPropagation();
 
-		var message = pairingCode ?
-			"Start a new game? The current game (" + pairingCode.toUpperCase() + ") will still be resumable with its code." :
-			"Start a new game?";
+		var discarding = isDefaultState() && !!pairingCode;
+		var message = discarding ?
+			"Start a new game?" :
+			"Start a new game? The current game (" + pairingCode.toUpperCase() + ") will still be resumable with its code.";
 		if (!confirm(message)) return;
+
+		// stop broadcasting local state until the new session is actually
+		// current — otherwise a status/presence event in between (like a
+		// control device disconnecting) would broadcast the reset below
+		// into the OLD session, which sessionRef still points at until
+		// startNew()'s write commits
+		booted = false;
+
+		if (discarding) sync.discard(pairingCode);
 
 		contestants = [];
 		tasks = [];
@@ -530,6 +567,7 @@
 		refreshContestants();
 		resize();
 
+		awaitingFreshBroadcast = true;
 		sync.startNew();
 	});
 

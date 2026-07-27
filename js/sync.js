@@ -36,6 +36,11 @@
 		};
 	}
 
+	// Collisions are only expected to ever require a single retry (4 chars
+	// from a 31-char alphabet is ~924k codes), but this bounds it in case
+	// something else is wrong so a bug can't retry forever.
+	var MAX_START_ATTEMPTS = 5;
+
 	// Display/host side: owns a session at /sessions/{code}, accepts
 	// actions pushed by any number of control clients. Can switch to a
 	// different (possibly previously-used) code via resume() or startNew().
@@ -64,10 +69,27 @@
 			if (actionsRef) actionsRef.off();
 		}
 
-		function startNew() {
+		// Creates a new session at a random code, retrying on the rare
+		// chance that code is already taken — a plain .set() would instead
+		// silently overwrite (and destroy) whatever session was already
+		// there.
+		function startNew(attempt) {
+			attempt = attempt || 1;
 			var targetRef = db.ref("sessions/" + randomCode());
 
-			targetRef.set({ createdAt: firebase.database.ServerValue.TIMESTAMP }).then(function() {
+			targetRef.transaction(function(current) {
+				if (current !== null) return; // abort: code already taken
+				return { createdAt: Date.now() };
+			}).then(function(result) {
+				if (!result.committed) {
+					if (attempt < MAX_START_ATTEMPTS) {
+						startNew(attempt + 1);
+					} else if (callbacks.onError) {
+						callbacks.onError({ type: "code-collision" });
+					}
+					return;
+				}
+
 				detachListeners();
 				sessionRef = targetRef;
 				actionsRef = sessionRef.child("actions");
@@ -77,6 +99,14 @@
 			}).catch(function(err) {
 				if (callbacks.onError) callbacks.onError(err);
 			});
+		}
+
+		// Deletes a session outright — only safe to call for a session
+		// that's confirmed to have never been customized (see index.js's
+		// isDefaultState), since this bypasses the "old game stays
+		// resumable" guarantee every other code path preserves.
+		function discard(code) {
+			db.ref("sessions/" + code.toLowerCase()).remove();
 		}
 
 		// Switches the active session to a previously-used code, handing
@@ -122,7 +152,8 @@
 				sessionRef.child("broadcast").set({ type: type, payload: payload === undefined ? null : payload });
 			},
 			resume: resume,
-			startNew: startNew
+			startNew: startNew,
+			discard: discard
 		};
 	}
 

@@ -46,4 +46,24 @@ async function deleteSession(code) {
 	await fetch(config.databaseURL + "/sessions/" + code + ".json", { method: "DELETE" });
 }
 
-module.exports = { loadFirebaseConfig: loadFirebaseConfig, deleteSession: deleteSession, getDisplayCode: getDisplayCode };
+async function readSession(code) {
+	var config = loadFirebaseConfig();
+	var res = await fetch(config.databaseURL + "/sessions/" + code + ".json");
+	return res.json();
+}
+
+async function writeSession(code, data) {
+	var config = loadFirebaseConfig();
+	await fetch(config.databaseURL + "/sessions/" + code + ".json", {
+		method: "PUT",
+		body: JSON.stringify(data)
+	});
+}
+
+module.exports = {
+	loadFirebaseConfig: loadFirebaseConfig,
+	deleteSession: deleteSession,
+	readSession: readSession,
+	writeSession: writeSession,
+	getDisplayCode: getDisplayCode
+};

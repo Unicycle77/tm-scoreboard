@@ -63,7 +63,7 @@
 	function renderScoreInputs(container, existingScores) {
 		container.innerHTML = "";
 
-		state.contestants.forEach(function(con, index) {
+		(state.contestants || []).forEach(function(con, index) {
 			var row = document.createElement("div");
 			row.classList.add("score-row");
 
@@ -101,7 +101,7 @@
 	function renderRoster() {
 		roster.innerHTML = "";
 
-		state.contestants.forEach(function(con) {
+		(state.contestants || []).forEach(function(con) {
 			var row = document.createElement("div");
 			row.classList.add("roster-row");
 
