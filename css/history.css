@@ -1,0 +1,154 @@
+html, body {
+	margin: 0;
+	padding: 0;
+
+	min-height: 100%;
+
+	background-color: #2b0d0c;
+	color: white;
+
+	font-family: sans-serif;
+	font-size: 16px;
+}
+
+body {
+	padding: 16px;
+	padding-bottom: 48px;
+
+	box-sizing: border-box;
+}
+
+h1 {
+	font-family: "veteran_typewriterregular", sans-serif;
+	font-weight: normal;
+	margin: 0;
+}
+
+p {
+	opacity: 0.85;
+	line-height: 1.4;
+}
+
+a {
+	color: white;
+	font-weight: 600;
+}
+
+input[type="text"] {
+	font-family: inherit;
+	font-size: 16px;
+
+	color: white;
+	background-color: rgba(255, 255, 255, 0.1);
+	border: 1px solid rgba(255, 255, 255, 0.3);
+	border-radius: 8px;
+
+	padding: 10px 12px;
+
+	box-sizing: border-box;
+}
+
+input[type="text"]::placeholder {
+	color: rgba(255, 255, 255, 0.5);
+}
+
+.hidden {
+	display: none;
+}
+
+#history-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 8px;
+
+	margin-bottom: 8px;
+}
+
+#search-input {
+	width: 100%;
+	max-width: 400px;
+
+	margin: 16px 0;
+}
+
+#history-table-wrapper {
+	max-width: 700px;
+	overflow-x: auto;
+}
+
+#history-table {
+	width: 100%;
+	border-collapse: collapse;
+}
+
+#history-table th, #history-table td {
+	text-align: left;
+	padding: 10px 12px;
+
+	border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+
+	white-space: nowrap;
+}
+
+#history-table th {
+	font-family: "veteran_typewriterregular", sans-serif;
+	font-weight: normal;
+	font-size: 18px;
+
+	cursor: pointer;
+	user-select: none;
+
+	opacity: 0.85;
+}
+
+#history-table th:hover {
+	opacity: 1;
+}
+
+#history-table th.sorted-asc::after {
+	content: " \25B2";
+	font-size: 12px;
+}
+
+#history-table th.sorted-desc::after {
+	content: " \25BC";
+	font-size: 12px;
+}
+
+#history-table td:nth-child(3) {
+	white-space: normal;
+}
+
+.code-link {
+	font-family: "veteran_typewriterregular", sans-serif;
+	letter-spacing: 1px;
+	text-transform: uppercase;
+}
+
+.delete-game-button {
+	font-family: inherit;
+	font-size: 14px;
+
+	color: #ff8a80;
+	background-color: rgba(255, 138, 128, 0.12);
+	border: 1px solid rgba(255, 138, 128, 0.4);
+	border-radius: 6px;
+
+	padding: 6px 10px;
+	cursor: pointer;
+}
+
+.delete-game-button:hover {
+	background-color: rgba(255, 138, 128, 0.22);
+}
+
+.delete-game-button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+#empty-message, #no-results-message {
+	opacity: 0.7;
+}

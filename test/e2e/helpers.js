@@ -17,6 +17,22 @@ async function getDisplayCode(page) {
 	return text.toLowerCase();
 }
 
+// getDisplayCode() waits for the code to go from empty to populated, which
+// isn't a useful wait once the overlay is already open and showing a
+// previous code — it'd resolve immediately on the still-present old text.
+// This instead waits for the displayed code to change away from it.
+//
+// toHaveText()'s built-in comparison reads the raw (lowercase) underlying
+// text, not the CSS text-transform: uppercase rendering that a direct
+// .innerText() read reflects — comparing against the uppercase code here
+// would never match the old value in the first place, making the assertion
+// pass immediately regardless of whether the code actually changed yet.
+async function waitForCodeChange(page, previousCode) {
+	await expect(page.locator("#pairing-code")).not.toHaveText(previousCode, { timeout: 10000 });
+	var text = await page.locator("#pairing-code").innerText();
+	return text.toLowerCase();
+}
+
 // js/firebase-config.js just assigns `window.TM_FIREBASE_CONFIG` — it's a
 // gitignored file, not a module, so we evaluate it in an isolated VM
 // context to pull out the config object without touching the real
@@ -65,5 +81,6 @@ module.exports = {
 	deleteSession: deleteSession,
 	readSession: readSession,
 	writeSession: writeSession,
-	getDisplayCode: getDisplayCode
+	getDisplayCode: getDisplayCode,
+	waitForCodeChange: waitForCodeChange
 };
