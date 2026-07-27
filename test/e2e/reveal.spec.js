@@ -40,6 +40,7 @@ test.describe("reveal", function() {
 		await control.locator("#add-player-button").click();
 		await expect(page.locator(".contestant")).toHaveCount(countBefore + 1, { timeout: 10000 });
 
+		control.once("dialog", function(dialog) { dialog.accept(); });
 		await control.locator(".delete-button").last().click();
 		await expect(page.locator(".contestant")).toHaveCount(countBefore, { timeout: 10000 });
 	});
