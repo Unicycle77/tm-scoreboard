@@ -107,7 +107,10 @@
 		if (initialCode) {
 			resume(initialCode, function(payload) {
 				if (callbacks.onResume) callbacks.onResume(payload);
-			}, startNew);
+			}, function(err) {
+				if (callbacks.onResumeFailed) callbacks.onResumeFailed(err);
+				startNew();
+			});
 		} else {
 			startNew();
 		}

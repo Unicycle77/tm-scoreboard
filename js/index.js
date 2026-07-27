@@ -4,6 +4,9 @@
  */
 
 (function() {
+	var LAST_CODE_KEY = "tm-scoreboard-last-code";
+	var initialCode = localStorage.getItem(LAST_CODE_KEY);
+
 	var contestants = [];
 	var tasks = [];
 
@@ -12,6 +15,13 @@
 	var nextId = 1;
 	var nextTaskId = 1;
 	var sync = null;
+
+	// Suppresses broadcasting local state to Firebase until we know what
+	// that state should actually be — either a freshly-seeded game, or one
+	// resumed from initialCode. Otherwise a control device connecting
+	// during that window could see a blank/placeholder state overwrite
+	// the real one it's about to receive.
+	var booted = !initialCode;
 
 	var main = document.querySelector("main");
 	var fileInput = document.querySelector("#file-input");
@@ -374,10 +384,16 @@
 
 	playButton.addEventListener("mouseup", play);
 
-	for (var i = 0; i < 5; ++i)
-		addContestant();
+	// Skipped when a previous game is about to be resumed (initialCode set
+	// below) — otherwise these placeholder contestants flash on screen
+	// before the resumed game's real roster replaces them. See onResume /
+	// onResumeFailed for the resumed/fallback equivalents of this seeding.
+	if (!initialCode) {
+		for (var i = 0; i < 5; ++i)
+			addContestant();
 
-	refreshContestants();
+		refreshContestants();
+	}
 
 	function resize(rep) {
 		var w = window.innerWidth;
@@ -447,8 +463,26 @@
 
 		document.body.classList.toggle("locked", locked);
 
+		booted = true;
+
 		refreshContestants();
 		resize();
+		broadcastState();
+	}
+
+	// Only reached when booting with a remembered code that no longer
+	// resolves to a real session (e.g. it was deleted) — seeds the same
+	// placeholder roster a codeless first visit gets, since applyResumedState
+	// never ran to replace it.
+	function seedFreshGame() {
+		for (var i = 0; i < 5; ++i)
+			addContestant();
+
+		booted = true;
+
+		refreshContestants();
+		resize();
+		broadcastState();
 	}
 
 	sync = TMSync.host({
@@ -463,18 +497,19 @@
 			pairingQrEl.innerHTML = qr.createSvgTag({ scalable: true });
 		},
 		onResume: applyResumedState,
+		onResumeFailed: seedFreshGame,
 		onStatus: function(count) {
 			pairingStatusEl.innerText = count === 0 ?
 				"No device connected" :
 				(count + " device" + (count === 1 ? "" : "s") + " connected");
 
-			broadcastState();
+			if (booted) broadcastState();
 		},
 		onError: function(err) {
 			console.error("TMSync host error", err);
 			pairingStatusEl.innerText = "Connection error" + ((err && (err.type || err.code)) ? " (" + (err.type || err.code) + ")" : "");
 		}
-	}, localStorage.getItem(LAST_CODE_KEY));
+	}, initialCode);
 
 	newGameButton.addEventListener("mouseup", function(evt) {
 		evt.stopPropagation();
