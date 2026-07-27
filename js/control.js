@@ -135,7 +135,9 @@
 			del.setAttribute("aria-label", "Remove player");
 			del.innerHTML = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2L12 12M12 2L2 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 			del.addEventListener("click", function() {
-				session.send("removeContestant", { id: con.id });
+				if (confirm("Remove this player? This can't be undone.")) {
+					session.send("removeContestant", { id: con.id });
+				}
 			});
 			row.appendChild(del);
 

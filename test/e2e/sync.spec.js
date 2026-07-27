@@ -30,6 +30,7 @@ test.describe("roster sync between display and control", function() {
 		await control.locator("#add-player-button").click();
 		await expect(page.locator(".contestant")).toHaveCount(initialCount + 1, { timeout: 10000 });
 
+		control.once("dialog", function(dialog) { dialog.accept(); });
 		await control.locator(".delete-button").last().click();
 		await expect(page.locator(".contestant")).toHaveCount(initialCount, { timeout: 10000 });
 	});

@@ -153,6 +153,8 @@
 		exit.classList.add("exit-button");
 		exit.innerText = "X";
 		exit.addEventListener("click", function() {
+			if (!confirm("Remove this player? This can't be undone.")) return;
+
 			removeContestant(con.id);
 			refreshContestants();
 			resize();

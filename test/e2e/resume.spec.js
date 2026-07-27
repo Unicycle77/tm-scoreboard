@@ -22,6 +22,7 @@ test.describe("resuming on refresh", function() {
 		await control.goto("/control.html?code=" + code);
 		await expect(control.locator("#status-text")).toHaveText("Connected", { timeout: 10000 });
 
+		control.on("dialog", function(dialog) { dialog.accept(); });
 		await control.locator(".delete-button").first().click();
 		await expect(control.locator(".delete-button")).toHaveCount(4, { timeout: 10000 });
 		await control.locator(".delete-button").first().click();
